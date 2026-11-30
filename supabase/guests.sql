@@ -12,3 +12,7 @@ alter table public.guests
 
 create unique index if not exists guests_mobile_number_unique
   on public.guests (mobile_number);
+
+create unique index if not exists guests_email_unique
+  on public.guests (lower(email))
+  where email is not null;

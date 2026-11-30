@@ -14,14 +14,14 @@ export function attachUserSessionToFetch() {
     };
 }
 
-export async function loginUser({ isStaff, staffId, phone }) {
+export async function loginUser({ isStaff, staffId, email }) {
 
     const response = await fetch('/api/auth/login', {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
         },
-        body: JSON.stringify( isStaff ? { isStaff, staffId } : { isStaff, phone })
+        body: JSON.stringify(isStaff ? { isStaff, staffId } : { isStaff, email })
     });
 
     const result = await response.json();
@@ -39,21 +39,23 @@ export async function loginUser({ isStaff, staffId, phone }) {
         isStaff: result.isStaff,
         name: result.isStaff ? profile.full_name : (profile.full_name || guestPhone),
         phone: result.isStaff
-            ? profile.phone_number || profile.staff_id
+            ? profile.mobile_number || profile.contact_number || profile.phone_number || ''
             : guestPhone,
+        staffId: result.isStaff ? profile.staff_id || '' : '',
+        email: profile.email || '',
         loginTime: new Date().toISOString(),
         sessionToken,
     };
     
 }
 
-export async function signupGuest({ fullName, phone }) {
+export async function signupGuest({ fullName, phone, email }) {
     const response = await fetch('/api/auth/signup', {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ fullName, phone }),
+        body: JSON.stringify({ fullName, phone, email }),
     });
 
     const result = await response.json();
@@ -95,9 +97,36 @@ export async function updateGuestProfile({ fullName, email, phone }) {
         isStaff: false,
         name: profile.full_name,
         phone: profile.mobile_number,
+        staffId: profile.staff_id || '',
         email: profile.email || '',
         phoneChanged: result.phoneChanged,
         notificationSent: result.notificationSent,
+        loginTime: new Date().toISOString(),
+    };
+}
+
+export async function updateStaffProfile({ phone }) {
+    const response = await fetch('/api/auth/profile', {
+        method: 'PUT',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ phone }),
+    });
+
+    const result = await response.json();
+    if (!response.ok || !result.success || !result.user) {
+        throw new Error(result.message || 'Unable to update your profile. Please try again.');
+    }
+
+    const profile = result.user;
+    return {
+        ...profile,
+        isStaff: true,
+        name: profile.full_name,
+        phone: profile.mobile_number || profile.contact_number || profile.phone_number || '',
+        staffId: profile.staff_id || '',
+        email: profile.email || '',
         loginTime: new Date().toISOString(),
     };
 }

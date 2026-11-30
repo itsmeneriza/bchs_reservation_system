@@ -6,7 +6,7 @@ export class AuthService {
     static async staffLogin(staffId) {
         const { data: staff, error } = await supabase
             .from('staffs')
-            .select('id, full_name, staff_id, email')
+            .select('*')
             .eq('staff_id', staffId)
             .single();
 
@@ -17,33 +17,52 @@ export class AuthService {
         return { user: staff, isStaff: true };
     }
 
+    static async updateStaffProfile(staffId, phoneNumber) {
+        const client = createServiceRoleSupabaseClient();
+        const { data: staff, error } = await client
+            .from('staffs')
+            .update({ mobile_number: phoneNumber })
+            .eq('id', staffId)
+            .select('id, full_name, staff_id, email, mobile_number')
+            .maybeSingle();
+
+        if (error) throw new Error(error.message);
+        if (!staff) {
+            const notFoundError = new Error('Staff profile was not found.');
+            notFoundError.statusCode = 404;
+            throw notFoundError;
+        }
+
+        return staff;
+    }
+
     // Guest login is limited to accounts that have already been registered.
-    static async loginGuest(phoneNumber) {
+    static async loginGuest(emailAddress) {
         const client = createServiceRoleSupabaseClient();
         const { data: guest, error } = await client
             .from('guests')
             .select('id, full_name, email, mobile_number')
-            .eq('mobile_number', phoneNumber)
+            .ilike('email', emailAddress)
             .maybeSingle();
 
         if (error) throw new Error(error.message);
         if (guest) return { user: guest, isStaff: false };
 
-        const notFoundError = new Error('No account found for this phone number. Please sign up first.');
+        const notFoundError = new Error('No account found for this email address. Please sign up first.');
         notFoundError.statusCode = 404;
         throw notFoundError;
     }
 
-    static async signupGuest(fullName, phoneNumber) {
+    static async signupGuest(fullName, phoneNumber, emailAddress) {
         const client = createServiceRoleSupabaseClient();
         const { data: guest, error } = await client
             .from('guests')
-            .insert([{ full_name: fullName, mobile_number: phoneNumber }])
+            .insert([{ full_name: fullName, mobile_number: phoneNumber, email: emailAddress }])
             .select('id, full_name, email, mobile_number')
             .single();
 
         if (error?.code === '23505') {
-            const duplicateError = new Error('An account with this phone number already exists. Please log in.');
+            const duplicateError = new Error('An account with this email address or phone number already exists. Please log in.');
             duplicateError.statusCode = 409;
             throw duplicateError;
         }

@@ -546,55 +546,17 @@
               class="form-group"
               style="margin-bottom: 1.25rem"
             >
-              <label for="login-phone">Phone Number *</label>
-              <div
-                style="
-                  display: flex;
-                  align-items: center;
-                  border: 1px solid #cbd5e1;
-                  border-radius: 0.5rem;
-                  overflow: hidden;
-                  background: white;
-                "
-              >
-                <span
-                  style="
-                    padding: 0.65rem 0.75rem;
-                    background: #f1f5f9;
-                    color: #475569;
-                    font-size: 0.9rem;
-                    font-weight: 600;
-                    border-right: 1px solid #cbd5e1;
-                    white-space: nowrap;
-                  "
-                  >+63</span
-                >
+              <label for="login-email">Email Address *</label>
+              <div>
                 <input
-                  type="tel"
-                  id="login-phone"
-                  placeholder="9171234567"
-                  pattern="9\d{9}"
-                  maxlength="10"
+                  type="email"
+                  id="login-email"
+                  placeholder="you@example.com"
+                  maxlength="254"
+                  autocomplete="email"
                   required
-                  style="
-                    border: none;
-                    outline: none;
-                    padding: 0.65rem 0.75rem;
-                    font-size: 0.9rem;
-                    width: 100%;
-                    background: transparent;
-                  "
                 />
               </div>
-              <small
-                style="
-                  color: #64748b;
-                  font-size: 0.75rem;
-                  margin-top: 0.25rem;
-                  display: block;
-                "
-                >Enter your 10-digit number after +63 (e.g. 9171234567)</small
-              >
             </div>
 
             <div
@@ -689,6 +651,16 @@
               <small class="auth-form-hint">
                 Enter 10 digits after +63 (e.g. 9171234567).
               </small>
+            </div>
+            <div class="form-group" style="margin-bottom: 1.25rem">
+              <label for="signup-email">Email Address *</label>
+              <input
+                id="signup-email"
+                type="email"
+                maxlength="254"
+                autocomplete="email"
+                required
+              />
             </div>
             <div id="signup-error" class="auth-form-error" role="alert"></div>
             <button type="submit" class="btn btn-primary" style="width: 100%">
@@ -787,6 +759,57 @@
                 </div>
               </div>
               <div id="profile-update-error" class="auth-form-error" role="alert"></div>
+            </form>
+          </div>
+
+          <div id="staff-profile-section" style="display: none">
+            <form id="staff-profile-form">
+              <div class="form-group" style="margin-bottom: 1rem">
+                <label for="profile-staff-id">Staff ID</label>
+                <input
+                  id="profile-staff-id"
+                  type="text"
+                  readonly
+                  aria-readonly="true"
+                  style="background: #f1f5f9; color: #64748b; cursor: not-allowed"
+                />
+              </div>
+              <div class="form-group" style="margin-bottom: 1rem">
+                <label for="profile-staff-name">Full Name</label>
+                <input
+                  id="profile-staff-name"
+                  type="text"
+                  readonly
+                  aria-readonly="true"
+                  style="background: #f1f5f9; color: #64748b; cursor: not-allowed"
+                />
+              </div>
+              <div class="form-group" style="margin-bottom: 1rem">
+                <label for="profile-staff-email">Email Address</label>
+                <input
+                  id="profile-staff-email"
+                  type="email"
+                  readonly
+                  aria-readonly="true"
+                  style="background: #f1f5f9; color: #64748b; cursor: not-allowed"
+                />
+              </div>
+              <div class="form-group" style="margin-bottom: 1rem">
+                <label for="profile-staff-phone">Contact Number *</label>
+                <div class="signup-phone-input">
+                  <span>+63</span>
+                  <input
+                    id="profile-staff-phone"
+                    type="tel"
+                    placeholder="9171234567"
+                    pattern="9\d{9}"
+                    maxlength="10"
+                    autocomplete="tel-national"
+                    required
+                  />
+                </div>
+              </div>
+              <div id="staff-profile-update-error" class="auth-form-error" role="alert"></div>
             </form>
           </div>
 

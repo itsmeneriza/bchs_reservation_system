@@ -56,7 +56,7 @@ export function verifySessionToken(token) {
 }
 
 async function handleLogin(req, res) {
-    const { isStaff, staffId, phone } = req.body || {};
+    const { isStaff, staffId, email } = req.body || {};
 
     if (typeof isStaff !== 'boolean') {
         return res.status(400).json({ success: false, message: 'Invalid request body. isStaff must be a boolean.' });
@@ -66,14 +66,21 @@ async function handleLogin(req, res) {
         return res.status(400).json({ success: false, message: 'Staff ID is required.' });
     }
 
-    if (!isStaff && (typeof phone !== 'string' || !phone.trim())) {
-        return res.status(400).json({ success: false, message: 'Enter a valid phone number.' });
+    if (!isStaff && (typeof email !== 'string' || !email.trim())) {
+        return res.status(400).json({ success: false, message: 'Enter a valid email address.' });
+    }
+
+    if (!isStaff) {
+        const normalizedEmail = email.trim().toLowerCase();
+        if (normalizedEmail.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+            return res.status(400).json({ success: false, message: 'Enter a valid email address.' });
+        }
     }
 
     try {
         const result = isStaff
             ? await AuthService.staffLogin(staffId.trim())
-            : await AuthService.loginGuest(phone.trim());
+            : await AuthService.loginGuest(email.trim().toLowerCase());
 
         const user = { ...result.user, isStaff: result.isStaff };
         return res.status(200).json({
@@ -92,6 +99,7 @@ async function handleLogin(req, res) {
 async function handleSignup(req, res) {
     const fullName = typeof req.body?.fullName === 'string' ? req.body.fullName.trim() : '';
     const phone = typeof req.body?.phone === 'string' ? req.body.phone.trim() : '';
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
 
     if (!fullName || fullName.length > 120) {
         return res.status(400).json({ success: false, message: 'Enter your name (up to 120 characters).' });
@@ -100,10 +108,13 @@ async function handleSignup(req, res) {
     if (!/^09\d{9}$/.test(phone)) {
         return res.status(400).json({ success: false, message: 'Enter a valid Philippine mobile number.' });
     }
+    if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return res.status(400).json({ success: false, message: 'Enter a valid email address.' });
+    }
 
     try {
         getSessionSecret();
-        const result = await AuthService.signupGuest(fullName, phone);
+        const result = await AuthService.signupGuest(fullName, phone, email);
         const user = { ...result.user, isStaff: false };
         return res.status(201).json({
             success: true,
@@ -129,7 +140,24 @@ async function handleUpdateProfile(req, res) {
         return res.status(401).json({ success: false, message: 'Your sign-in is invalid or expired.' });
     }
     if (session.isStaff) {
-        return res.status(403).json({ success: false, message: 'Staff profiles cannot be edited here.' });
+        const phone = typeof req.body?.phone === 'string' ? req.body.phone.trim() : '';
+        if (!/^09\d{9}$/.test(phone)) {
+            return res.status(400).json({ success: false, message: 'Enter a valid Philippine mobile number.' });
+        }
+
+        try {
+            const staff = await AuthService.updateStaffProfile(session.sub, phone);
+            return res.status(200).json({
+                success: true,
+                user: staff,
+                phoneChanged: true,
+            });
+        } catch (error) {
+            return res.status(error.statusCode || 500).json({
+                success: false,
+                message: error.message || 'Unable to update your profile. Please try again.',
+            });
+        }
     }
 
     const fullName = typeof req.body?.fullName === 'string' ? req.body.fullName.trim() : '';

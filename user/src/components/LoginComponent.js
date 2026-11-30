@@ -1,8 +1,8 @@
 /**
  * Login Component
- * Handles portal authentication with phone and optional staff validation.
+ * Handles portal authentication with email and optional staff validation.
  */
-import { loginUser, signupGuest, updateGuestProfile } from '../services/authService.js';
+import { loginUser, signupGuest, updateGuestProfile, updateStaffProfile } from '../services/authService.js';
 import { state, setLoginState } from '../core/state.js';
 import { showToast } from './NotificationComponent.js';
 import { isValidPHPhone, normalizePHPhone } from '../utils/dateUtils.js';
@@ -45,29 +45,29 @@ export class LoginHandler {
         document.getElementById('user-profile-btn')?.addEventListener('click', () => this.openUserMenu());
         document.getElementById('user-menu-close')?.addEventListener('click', () => this.closeUserMenu());
         
-        // Staff toggle logic - switch between phone and ID fields
+        // Staff toggle logic - switch between email and ID fields
         this.staffToggle?.addEventListener('change', (e) => {
             const isStaff = e.target.checked;
-            const phoneInput = document.getElementById('login-phone');
+            const emailInput = document.getElementById('login-email');
             const staffIdInput = document.getElementById('login-staff-id');
             
             if (isStaff) {
-                // Show staff ID field, hide phone field
+                // Show staff ID field, hide email field
                 if (this.phoneContainer) this.phoneContainer.style.display = 'none';
                 if (this.staffIdContainer) this.staffIdContainer.style.display = 'block';
                 document.getElementById('signup-prompt').style.display = 'none';
                 
                 // Update required attributes
-                if (phoneInput) phoneInput.removeAttribute('required');
+                if (emailInput) emailInput.removeAttribute('required');
                 if (staffIdInput) staffIdInput.setAttribute('required', 'true');
             } else {
-                // Show phone field, hide staff ID field
+                // Show email field, hide staff ID field
                 if (this.phoneContainer) this.phoneContainer.style.display = 'block';
                 if (this.staffIdContainer) this.staffIdContainer.style.display = 'none';
                 document.getElementById('signup-prompt').style.display = 'block';
                 
                 // Update required attributes
-                if (phoneInput) phoneInput.setAttribute('required', 'true');
+                if (emailInput) emailInput.setAttribute('required', 'true');
                 if (staffIdInput) staffIdInput.removeAttribute('required');
             }
         });
@@ -76,6 +76,7 @@ export class LoginHandler {
         this.loginForm?.addEventListener('submit', (e) => this.handleLogin(e));
         this.signupForm?.addEventListener('submit', (e) => this.handleSignup(e));
         this.profileForm?.addEventListener('submit', (e) => this.handleProfileUpdate(e));
+        document.getElementById('staff-profile-form')?.addEventListener('submit', (e) => this.handleStaffProfileUpdate(e));
 
         // Logout
         document.getElementById('logout-btn')?.addEventListener('click', () => this.handleLogout());
@@ -102,9 +103,9 @@ export class LoginHandler {
     }
 
     openSignup() {
-        const phone = document.getElementById('login-phone')?.value.trim();
-        const signupPhone = document.getElementById('signup-phone');
-        if (signupPhone && isValidPHPhone(phone || '')) signupPhone.value = phone;
+        const email = document.getElementById('login-email')?.value.trim();
+        const signupEmail = document.getElementById('signup-email');
+        if (signupEmail && email) signupEmail.value = email;
         document.getElementById('signup-error').style.display = 'none';
         this.close();
         this.signupModal?.classList.add('active');
@@ -126,17 +127,45 @@ export class LoginHandler {
         if (typeEl) typeEl.textContent = state.user?.isStaff ? `BCHS Staff Member` : 'Community Member';
 
         const profileSection = document.getElementById('community-profile-section');
+        const staffProfileSection = document.getElementById('staff-profile-section');
         const isStaff = state.user?.isStaff === true;
         if (profileSection) {
             profileSection.style.display = isStaff ? 'none' : 'block';
         }
-        document.getElementById('save-profile-btn').style.display = isStaff ? 'none' : '';
+        if (staffProfileSection) {
+            staffProfileSection.style.display = isStaff ? 'block' : 'none';
+        }
+        const saveButton = document.getElementById('save-profile-btn');
+        saveButton.style.display = '';
+        saveButton.textContent = isStaff ? 'Save Contact Number' : 'Save Changes';
+        saveButton.setAttribute('form', isStaff ? 'staff-profile-form' : 'community-profile-form');
         if (!isStaff) {
             document.getElementById('profile-full-name').value = state.user?.name || '';
             document.getElementById('profile-email').value = state.user?.email || '';
             const phone = state.user?.phone || '';
             document.getElementById('profile-phone').value = phone.startsWith('0') ? phone.slice(1) : phone;
             document.getElementById('profile-update-error').style.display = 'none';
+        } else {
+            const storedPhone = String(state.user?.phone || '').trim();
+            const legacyStaffId =
+                ((/^[A-Za-z0-9-]+$/.test(storedPhone) && /[A-Za-z]/.test(storedPhone)) ||
+                    (/^\+63[A-Za-z0-9-]+$/.test(storedPhone) && /[A-Za-z]/.test(storedPhone)))
+                    ? storedPhone.replace(/^\+63/, '')
+                    : '';
+            document.getElementById('profile-staff-id').value =
+                state.user?.staffId || legacyStaffId || '';
+            document.getElementById('profile-staff-name').value = state.user?.name || '';
+            document.getElementById('profile-staff-email').value = state.user?.email || '';
+            const phone = state.user?.phone || '';
+            const phoneLooksLikeStaffId =
+                (/^[A-Za-z0-9-]+$/.test(phone) && /[A-Za-z]/.test(phone)) ||
+                (/^\+63[A-Za-z0-9-]+$/.test(phone) && /[A-Za-z]/.test(phone));
+            document.getElementById('profile-staff-phone').value = phoneLooksLikeStaffId
+                ? ''
+                : phone.startsWith('09')
+                ? phone.slice(1)
+                : phone.replace(/^\+63/, '');
+            document.getElementById('staff-profile-update-error').style.display = 'none';
         }
         
         this.userMenuModal?.classList.add('active');
@@ -148,7 +177,7 @@ export class LoginHandler {
 
     async handleLogin(e) {
         e.preventDefault();
-        const phoneInput = document.getElementById('login-phone');
+        const emailInput = document.getElementById('login-email');
         const staffIdInput = document.getElementById('login-staff-id');
         
         const isStaff = this.staffToggle ? this.staffToggle.checked : false;
@@ -169,18 +198,14 @@ export class LoginHandler {
 
             userData.staffId = staffId;
         } else {
-            // Community member login - use phone number
-            const raw = phoneInput ? phoneInput.value.trim() : "";
-
-            // Input is digits after +63, so valid = 9XXXXXXXXX (10 digits)
-            if (!isValidPHPhone(raw)) {
-                this.showError("Please enter a valid Philippine mobile number (e.g. 9171234567).");
+            // Community member login - use email address
+            const email = emailInput ? emailInput.value.trim().toLowerCase() : "";
+            if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                this.showError("Please enter a valid email address.");
                 return;
             }
-
-            const normalized = normalizePHPhone(raw);
-            userData.phone = normalized;
-            userData.name = normalized;
+            userData.email = email;
+            userData.name = email;
         }
 
         // Login new: Call loginUser service and update app state with response
@@ -202,6 +227,7 @@ export class LoginHandler {
         errorEl.style.display = 'none';
         const fullName = document.getElementById('signup-name').value.trim();
         const rawPhone = document.getElementById('signup-phone').value.trim();
+        const email = document.getElementById('signup-email').value.trim().toLowerCase();
 
         if (!fullName || fullName.length > 120) {
             errorEl.textContent = 'Enter your name (up to 120 characters).';
@@ -214,11 +240,17 @@ export class LoginHandler {
             errorEl.style.display = 'block';
             return;
         }
+        if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            errorEl.textContent = 'Enter a valid email address.';
+            errorEl.style.display = 'block';
+            return;
+        }
 
         try {
             const user = await signupGuest({
                 fullName,
                 phone: normalizePHPhone(rawPhone),
+                email,
             });
             setLoginState(true, user);
             this.syncUI();
@@ -282,6 +314,37 @@ export class LoginHandler {
         }
     }
 
+    async handleStaffProfileUpdate(e) {
+        e.preventDefault();
+        const errorEl = document.getElementById('staff-profile-update-error');
+        errorEl.style.display = 'none';
+        const rawPhone = document.getElementById('profile-staff-phone').value.trim();
+
+        if (!isValidPHPhone(rawPhone)) {
+            errorEl.textContent = 'Please enter a valid Philippine mobile number (e.g. 9171234567).';
+            errorEl.style.display = 'block';
+            return;
+        }
+
+        const saveButton = document.getElementById('save-profile-btn');
+        saveButton.disabled = true;
+        saveButton.textContent = 'Saving...';
+        try {
+            const user = await updateStaffProfile({
+                phone: normalizePHPhone(rawPhone),
+            });
+            setLoginState(true, user);
+            document.getElementById('profile-name').textContent = user.name || 'Staff';
+            showToast('Contact number updated successfully.', 'success');
+        } catch (error) {
+            errorEl.textContent = error.message || 'Unable to update your profile. Please try again.';
+            errorEl.style.display = 'block';
+        } finally {
+            saveButton.disabled = false;
+            saveButton.textContent = 'Save Contact Number';
+        }
+    }
+
     handleLogout() {
         setLoginState(false);
         this.syncUI();
@@ -295,13 +358,14 @@ export class LoginHandler {
             if (this.unloggedContainer) this.unloggedContainer.style.display = 'none';
             if (this.loggedContainer) this.loggedContainer.style.display = 'block';
             
-            // Mask phone to show only last 3 digits if not staff, else show name
+            // Show the email for community members and the name for staff
             if (this.navUserName) {
                 if (state.user?.isStaff) {
                     this.navUserName.textContent = state.user.name;
                 } else {
-                    const lastThree = state.user?.phone?.slice(-3) || '...';
-                    this.navUserName.textContent = `User (***${lastThree})`;
+                    this.navUserName.textContent = state.user?.email
+                        ? `User (${state.user.email})`
+                        : 'User';
                 }
             }
         } else {

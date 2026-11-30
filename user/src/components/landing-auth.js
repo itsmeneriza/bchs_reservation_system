@@ -30,7 +30,7 @@ import { state, setLoginState } from '../core/state.js';
             logged.style.display   = 'block';
             nameEl.textContent = user.isStaff
                 ? user.name
-                : `User (***${(user.phone || '').slice(-3)})`;
+                : `User (${user.email || 'Community Member'})`;
         } else {
             unlogged.style.display = 'block';
             logged.style.display   = 'none';
@@ -77,6 +77,30 @@ import { state, setLoginState } from '../core/state.js';
             document.getElementById('landing-profile-type').textContent = user.isStaff
                 ? 'BCHS Staff Member'
                 : 'Community Member';
+            const staffDetails = document.getElementById('landing-profile-staff-details');
+            if (staffDetails) staffDetails.style.display = user.isStaff ? 'block' : 'none';
+            const phoneValue = String(user.phone || '').trim();
+            const phoneLooksLikeStaffId =
+                (/^[A-Za-z0-9-]+$/.test(phoneValue) && /[A-Za-z]/.test(phoneValue)) ||
+                (/^\+63[A-Za-z0-9-]+$/.test(phoneValue) &&
+                    /[A-Za-z]/.test(phoneValue));
+            const legacyStaffId = phoneLooksLikeStaffId
+                ? phoneValue.replace(/^\+63/, '')
+                : '';
+            document.getElementById('landing-profile-staff-id').textContent =
+                user.staffId || legacyStaffId || '';
+            document.getElementById('landing-profile-staff-name').textContent = user.name || '';
+            document.getElementById('landing-profile-staff-email').textContent = user.email || '';
+            let formattedPhone = '';
+            if (/^09\d{9}$/.test(phoneValue)) {
+                formattedPhone = `+63${phoneValue.slice(1)}`;
+            } else if (/^9\d{9}$/.test(phoneValue)) {
+                formattedPhone = `+63${phoneValue}`;
+            } else if (/^\+639\d{9}$/.test(phoneValue)) {
+                formattedPhone = phoneValue;
+            }
+            document.getElementById('landing-profile-staff-phone').textContent =
+                formattedPhone || 'Not set';
             showModal('landing-user-menu');
         };
 
@@ -88,7 +112,7 @@ import { state, setLoginState } from '../core/state.js';
             setTimeout(() => location.reload(), 1000);
         };
 
-        // Staff toggle — swap between phone and staff-ID fields
+        // Staff toggle — swap between email and staff-ID fields
         const toggle = document.getElementById('landing-staff-toggle');
         const slider = document.getElementById('landing-slider');
 
@@ -119,7 +143,7 @@ import { state, setLoginState } from '../core/state.js';
         if (toggle.checked) {
             await handleStaffLogin(errEl);
         } else {
-            await handlePhoneLogin(errEl);
+            await handleEmailLogin(errEl);
         }
     }
 
@@ -141,9 +165,15 @@ import { state, setLoginState } from '../core/state.js';
         const errEl = document.getElementById('landing-signup-error');
         errEl.style.display = 'none';
         const rawPhone = document.getElementById('landing-signup-phone').value.trim().replace(/\s|-/g, '');
+        const email = document.getElementById('landing-signup-email').value.trim().toLowerCase();
 
         if (!/^9\d{9}$/.test(rawPhone)) {
             errEl.textContent = 'Enter a valid PH number (e.g. 9171234567).';
+            errEl.style.display = 'block';
+            return;
+        }
+        if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            errEl.textContent = 'Enter a valid email address.';
             errEl.style.display = 'block';
             return;
         }
@@ -152,6 +182,7 @@ import { state, setLoginState } from '../core/state.js';
             const user = await signupGuest({
                 fullName: document.getElementById('landing-signup-name').value.trim(),
                 phone: `0${rawPhone}`,
+                email,
             });
             setLoginState(true, user);
             hideModal('landing-signup-modal');
@@ -175,19 +206,15 @@ import { state, setLoginState } from '../core/state.js';
 
     }
 
-    async function handlePhoneLogin(errEl) {
-        const raw     = document.getElementById('landing-phone').value.trim();
-        const cleaned = raw.replace(/\s|-/g, '');
+    async function handleEmailLogin(errEl) {
+        const email = document.getElementById('landing-phone').value.trim().toLowerCase();
 
-        if (!/^9\d{9}$/.test(cleaned)) {
-            errEl.textContent = 'Enter a valid PH number (e.g. 9171234567).';
+        if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            errEl.textContent = 'Enter a valid email address.';
             errEl.style.display = 'block';
             return;
         }
-
-        const phone = '0' + cleaned;
-
-        await processLogin({ isStaff: false, phone }, errEl);
+        await processLogin({ isStaff: false, email }, errEl);
 
     }
 

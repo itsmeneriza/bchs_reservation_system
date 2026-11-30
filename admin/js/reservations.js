@@ -34,7 +34,7 @@ function setManualStaffLookupStatus(message, color = "#64748b") {
 
 function clearManualStaffDetails() {
   manualStaffProfile = null;
-  ["manualName", "manualEmail"].forEach((id) => {
+  ["manualName", "manualEmail", "manualContactNumber"].forEach((id) => {
     const input = document.getElementById(id);
     if (!input) return;
     input.value = "";
@@ -71,19 +71,23 @@ function updateManualRequesterFields() {
   if (staffIdGroup) staffIdGroup.classList.toggle("full-width", !isStaff);
   if (nameGroup) nameGroup.classList.toggle("full-width", !isStaff);
   if (contactNumberGroup)
-    contactNumberGroup.style.display = isStaff ? "none" : "block";
+    contactNumberGroup.style.display = "block";
   if (nameLabel)
     nameLabel.textContent = isStaff
       ? "Full Name *"
       : "Name *";
+  manualStaffLookupVersion += 1;
+  clearManualStaffDetails();
   if (contactNumber) {
-    contactNumber.value = "+63";
-    contactNumber.required = !isStaff;
+    contactNumber.value = isStaff ? "" : "+63";
+    contactNumber.required = true;
+    contactNumber.readOnly = false;
+    contactNumber.style.removeProperty("background");
+    contactNumber.style.removeProperty("color");
+    contactNumber.style.removeProperty("cursor");
   }
   const staffIdInput = document.getElementById("manualStaffId");
   if (staffIdInput) staffIdInput.value = "";
-  manualStaffLookupVersion += 1;
-  clearManualStaffDetails();
   setManualStaffLookupStatus(
     isStaff ? "Enter the staff ID number to load staff details." : "",
   );
@@ -140,6 +144,23 @@ window.lookupManualStaff = async function () {
     });
     document.getElementById("manualName").value = staff.fullName;
     document.getElementById("manualEmail").value = staff.email;
+    const staffContact =
+      staff.mobileNumber ||
+      staff.mobile_number ||
+      staff.contact_number ||
+      staff.phone_number ||
+      "";
+    const contactInput = document.getElementById("manualContactNumber");
+    contactInput.value =
+      staffContact === ""
+        ? ""
+        : staffContact.startsWith("09")
+          ? `+63${staffContact.slice(1)}`
+          : staffContact;
+    contactInput.readOnly = false;
+    contactInput.style.removeProperty("background");
+    contactInput.style.removeProperty("color");
+    contactInput.style.removeProperty("cursor");
     setManualStaffLookupStatus(`Staff found: ${staff.fullName}`, "#15803d");
   } catch (error) {
     if (lookupVersion !== manualStaffLookupVersion) return;
@@ -592,9 +613,9 @@ async function saveManualReservation() {
     );
     return;
   }
-  const rawContact = isStaff
-    ? ""
-    : document.getElementById("manualContactNumber").value.trim();
+  const rawContact = document
+    .getElementById("manualContactNumber")
+    ?.value.trim() || "";
   const contactDigits = rawContact.replace(/\D/g, "");
   const localContactDigits = contactDigits.startsWith("63")
     ? contactDigits.slice(2)
@@ -602,9 +623,11 @@ async function saveManualReservation() {
       ? contactDigits.slice(1)
       : contactDigits;
   const hasContactNumber = rawContact !== "" && rawContact !== "+63";
-  if (!isStaff && !hasContactNumber) {
+  if (!hasContactNumber) {
     showToast(
-      "Enter the guest's Philippine mobile number.",
+      isStaff
+        ? "The selected staff member has no contact number."
+        : "Enter the guest's Philippine mobile number.",
       "error",
     );
     return;
@@ -617,7 +640,7 @@ async function saveManualReservation() {
     return;
   }
   const contact = isStaff
-    ? manualStaffProfile.staffId
+    ? DateUtils.normalizePHPhone(localContactDigits)
     : hasContactNumber
       ? DateUtils.normalizePHPhone(localContactDigits)
       : "N/A";

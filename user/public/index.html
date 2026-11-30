@@ -150,54 +150,15 @@
             </label>
           </div>
           <div id="landing-phone-group" class="landing-form-group">
-            <label>Phone Number *</label>
-            <div
-              style="
-                display: flex;
-                align-items: center;
-                border: 1px solid #cbd5e1;
-                border-radius: 0.5rem;
-                overflow: hidden;
-                background: white;
-              "
-            >
-              <span
-                style="
-                  padding: 0.6rem 0.75rem;
-                  background: #f1f5f9;
-                  color: #475569;
-                  font-size: 0.875rem;
-                  font-weight: 600;
-                  border-right: 1px solid #cbd5e1;
-                  white-space: nowrap;
-                "
-                >+63</span
-              >
-              <input
-                type="tel"
-                id="landing-phone"
-                placeholder="9171234567"
-                pattern="9\d{9}"
-                maxlength="10"
-                style="
-                  border: none;
-                  outline: none;
-                  padding: 0.6rem 0.75rem;
-                  font-size: 0.875rem;
-                  width: 100%;
-                  background: transparent;
-                "
-              />
-            </div>
-            <small
-              style="
-                color: #64748b;
-                font-size: 0.72rem;
-                margin-top: 0.25rem;
-                display: block;
-              "
-              >10 digits after +63 (e.g. 9171234567)</small
-            >
+            <label for="landing-phone">Email Address *</label>
+            <input
+              type="email"
+              id="landing-phone"
+              placeholder="you@example.com"
+              maxlength="254"
+              autocomplete="email"
+              required
+            />
           </div>
           <div
             id="landing-staffid-group"
@@ -264,6 +225,16 @@
             </div>
             <small>Enter 10 digits after +63 (e.g. 9171234567).</small>
           </div>
+          <div class="landing-form-group">
+            <label for="landing-signup-email">Email address *</label>
+            <input
+              id="landing-signup-email"
+              type="email"
+              maxlength="254"
+              autocomplete="email"
+              required
+            />
+          </div>
           <div id="landing-signup-error" class="landing-error"></div>
           <button type="submit" class="landing-submit-btn">
             Create account
@@ -303,6 +274,12 @@
               id="landing-profile-type"
               style="font-size: 0.78rem; color: #64748b"
             ></div>
+            <div id="landing-profile-staff-details" style="display: none; margin-top: 0.5rem; font-size: 0.78rem; color: #475569">
+              <div>Staff ID: <strong id="landing-profile-staff-id"></strong></div>
+              <div>Name: <strong id="landing-profile-staff-name"></strong></div>
+              <div>Email: <strong id="landing-profile-staff-email"></strong></div>
+              <div>Contact: <strong id="landing-profile-staff-phone"></strong></div>
+            </div>
           </div>
         </div>
         <button id="landing-logout-btn" class="landing-logout-btn">

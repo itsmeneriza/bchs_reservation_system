@@ -71,7 +71,7 @@ app.get('/api/admin/staff/:staffId', requireAdmin, async (req, res) => {
     const client = createServiceRoleSupabaseClient();
     const { data, error } = await client
       .from('staffs')
-      .select('id, staff_id, full_name, email')
+      .select('*')
       .eq('staff_id', staffId)
       .maybeSingle();
     if (error) throw error;
@@ -84,6 +84,11 @@ app.get('/api/admin/staff/:staffId', requireAdmin, async (req, res) => {
         staffId: String(data.staff_id || ''),
         fullName: data.full_name,
         email: data.email,
+        mobileNumber:
+          data.mobile_number ||
+          data.contact_number ||
+          data.phone_number ||
+          '',
       },
     });
   } catch (error) {

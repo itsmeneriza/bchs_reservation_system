@@ -63,7 +63,7 @@ export default function createChatRouter() {
   - Online payment is not available. All payments (down payment and final balance) must be made in person at the Administration Office.
   
   == LOGIN ==
-  - Community members: log in with their phone number
+  - Community members: log in with their email address
   - BCHS Staff: toggle "Staff member" and log in with their Staff ID
   
   == ACCURACY ==
