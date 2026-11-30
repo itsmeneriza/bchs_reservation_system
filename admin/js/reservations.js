@@ -77,7 +77,8 @@ function updateManualRequesterFields() {
       ? "Full Name *"
       : "Name *";
   if (contactNumber) {
-    contactNumber.value = "";
+    contactNumber.value = "+63";
+    contactNumber.required = !isStaff;
   }
   const staffIdInput = document.getElementById("manualStaffId");
   if (staffIdInput) staffIdInput.value = "";
@@ -87,6 +88,16 @@ function updateManualRequesterFields() {
     isStaff ? "Enter the staff ID number to load staff details." : "",
   );
 }
+
+window.formatAdminContactInput = function (input) {
+  if (!input) return;
+  if (!input.value.startsWith("+63")) {
+    input.value = "+63";
+    return;
+  }
+  const suffix = input.value.slice(3).replace(/\D/g, "").slice(0, 10);
+  input.value = "+63" + suffix;
+};
 
 window.lookupManualStaff = async function () {
   const isStaff = document.getElementById("manualIsStaff")?.checked || false;
@@ -317,6 +328,7 @@ function openAddReservationModal(selectedDate) {
   document.getElementById("manualAttendees").value = "";
   document.getElementById("manualStartTime").value = "08:00";
   document.getElementById("manualEndTime").value = "10:00";
+  document.getElementById("manualContactNumber").value = "+63";
   document.getElementById("admin-facility-suggestion").style.display = "none";
 
   renderAdminFacilityPicker(0);
@@ -342,13 +354,13 @@ window.closeAddReservationModal = () => {
   document.getElementById("addReservationModal").classList.remove("active");
   [
     "manualName",
-    "manualContactNumber",
     "manualEmail",
     "manualPurpose",
   ].forEach((id) => {
     const el = document.getElementById(id);
     if (el) el.value = "";
   });
+  document.getElementById("manualContactNumber").value = "+63";
   document.getElementById("purposeOtherBox").style.display = "none";
   document.getElementById("purposeOtherBox").value = "";
   document.getElementById("manualAttendees").value = "";
@@ -583,20 +595,30 @@ async function saveManualReservation() {
   const rawContact = isStaff
     ? ""
     : document.getElementById("manualContactNumber").value.trim();
-  const contactDigits = rawContact.replace(/[\s-]/g, "");
-  const localContactDigits = contactDigits.startsWith("0")
-    ? contactDigits.slice(1)
-    : contactDigits;
-  if (rawContact && !DateUtils.isValidPHPhone(localContactDigits)) {
+  const contactDigits = rawContact.replace(/\D/g, "");
+  const localContactDigits = contactDigits.startsWith("63")
+    ? contactDigits.slice(2)
+    : contactDigits.startsWith("0")
+      ? contactDigits.slice(1)
+      : contactDigits;
+  const hasContactNumber = rawContact !== "" && rawContact !== "+63";
+  if (!isStaff && !hasContactNumber) {
     showToast(
-      "Enter a valid Philippine mobile number (e.g. 09123456789).",
+      "Enter the guest's Philippine mobile number.",
+      "error",
+    );
+    return;
+  }
+  if (hasContactNumber && !DateUtils.isValidPHPhone(localContactDigits)) {
+    showToast(
+      "Enter a valid Philippine mobile number (e.g. 9171234567).",
       "error",
     );
     return;
   }
   const contact = isStaff
     ? manualStaffProfile.staffId
-    : rawContact
+    : hasContactNumber
       ? DateUtils.normalizePHPhone(localContactDigits)
       : "N/A";
   const email = isStaff
@@ -690,7 +712,7 @@ async function saveManualReservation() {
     purpose,
     utilities: utilities.length ? utilities : [],
     attendees,
-    status: "pending",
+    status: "accepted",
     paymentStatus: isStaff ? "free" : "unpaid",
     totalAmount,
     submittedAt: new Date().toISOString(),
@@ -708,14 +730,7 @@ async function saveManualReservation() {
         result.message || `Reservations API returned ${res.status}.`,
       );
     }
-    const reservationCode = result.request?.reservationCode;
-    if (!reservationCode) {
-      throw new Error("The server did not return a reservation number.");
-    }
-    showToast(
-      `Manual reservation added. Reservation number: ${reservationCode}`,
-      "success",
-    );
+    showToast("Manual reservation added.", "success");
   } catch (error) {
     showToast(`Failed to save reservation: ${error.message}`, "error");
     return;
@@ -723,6 +738,7 @@ async function saveManualReservation() {
 
   closeAddReservationModal();
   await loadData();
+  window.activateTab("approved");
 }
 
 // ─── Render Queue ─────────────────────────────────────────────────────────────

@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import express from 'express';
 import { AuthService } from '../scripts/AuthService.js';
+import transporter from '../services/mailer.js';
 
 const router = express.Router();
 
@@ -141,17 +142,46 @@ async function handleUpdateProfile(req, res) {
     if (!/^09\d{9}$/.test(phone)) {
         return res.status(400).json({ success: false, message: 'Enter a valid Philippine mobile number.' });
     }
-    if (email.length > 254 || (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
+    if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         return res.status(400).json({ success: false, message: 'Enter a valid email address.' });
     }
 
     try {
-        const guest = await AuthService.updateGuestProfile(session.sub, {
+        const { guest, previousMobileNumber } = await AuthService.updateGuestProfile(session.sub, {
             fullName,
-            email: email || null,
+            email,
             phone,
         });
-        return res.status(200).json({ success: true, user: guest });
+        const phoneChanged = previousMobileNumber !== guest.mobile_number;
+        let notificationSent = false;
+
+        if (phoneChanged) {
+            try {
+                await transporter.sendMail({
+                    to: email,
+                    subject: 'Your BCHS profile mobile number was changed',
+                    text: [
+                        `Hello ${fullName},`,
+                        '',
+                        'The mobile number on your BCHS Reservation System profile was changed.',
+                        `Previous number: +63 ${String(previousMobileNumber || '').replace(/^0/, '')}`,
+                        `New number: +63 ${phone.replace(/^0/, '')}`,
+                        '',
+                        'If you did not make this change, please contact BCHS.',
+                    ].join('\n'),
+                });
+                notificationSent = true;
+            } catch (error) {
+                console.error(`Failed to send profile phone-change notice to ${email}:`, error);
+            }
+        }
+
+        return res.status(200).json({
+            success: true,
+            user: guest,
+            phoneChanged,
+            notificationSent,
+        });
     } catch (error) {
         return res.status(error.statusCode || 500).json({
             success: false,

@@ -243,7 +243,7 @@ export class LoginHandler {
             errorEl.style.display = 'block';
             return;
         }
-        if (email.length > 254 || (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
+        if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
             errorEl.textContent = 'Enter a valid email address.';
             errorEl.style.display = 'block';
             return;
@@ -268,7 +268,11 @@ export class LoginHandler {
             document.getElementById('user-initial').textContent =
                 (user.name || user.phone || 'U')[0].toUpperCase();
             document.getElementById('profile-name').textContent = user.name || user.phone;
-            showToast('Profile updated successfully.', 'success');
+            if (user.phoneChanged && !user.notificationSent) {
+                showToast('Profile updated, but we could not send the mobile number change email.', 'error');
+            } else {
+                showToast('Profile updated successfully.', 'success');
+            }
         } catch (error) {
             errorEl.textContent = error.message || 'Unable to update your profile. Please try again.';
             errorEl.style.display = 'block';

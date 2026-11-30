@@ -1192,10 +1192,13 @@
                 type="tel"
                 class="input"
                 id="manualContactNumber"
-                placeholder="e.g., 09123456789"
-                inputmode="numeric"
+                value="+63"
+                placeholder="9XXXXXXXXX"
+                inputmode="tel"
                 maxlength="13"
-                oninput="this.value = this.value.replace(/\D/g, '').slice(0, 13)"
+                autocomplete="tel"
+                required
+                oninput="formatAdminContactInput(this)"
               />
             </div>
             <div class="form-group" id="manualEmailGroup">
@@ -1229,6 +1232,23 @@
               <div id="admin-facility-row" class="admin-facility-row"></div>
               <!-- hidden input keeps the selected value for JS reads -->
               <input type="hidden" id="manualFacility" />
+            </div>
+            <div
+              class="form-group full-width"
+              id="admin-facility-suggestion"
+              style="display: none"
+            >
+              <div
+                id="admin-suggestion-text"
+                style="
+                  background: #fdf4ff;
+                  border: 1px solid #d946ef;
+                  padding: 10px 12px;
+                  border-radius: 6px;
+                  font-size: 12px;
+                  color: #701a75;
+                "
+              ></div>
             </div>
             <div
               class="form-group full-width"
@@ -1533,23 +1553,6 @@
                   font-size: 0.875rem;
                 "
               />
-            </div>
-            <div
-              class="form-group full-width"
-              id="admin-facility-suggestion"
-              style="display: none"
-            >
-              <div
-                id="admin-suggestion-text"
-                style="
-                  background: #fdf4ff;
-                  border: 1px solid #d946ef;
-                  padding: 10px 12px;
-                  border-radius: 6px;
-                  font-size: 12px;
-                  color: #701a75;
-                "
-              ></div>
             </div>
             <div
                 class="form-group full-width"

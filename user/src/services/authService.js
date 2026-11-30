@@ -96,6 +96,8 @@ export async function updateGuestProfile({ fullName, email, phone }) {
         name: profile.full_name,
         phone: profile.mobile_number,
         email: profile.email || '',
+        phoneChanged: result.phoneChanged,
+        notificationSent: result.notificationSent,
         loginTime: new Date().toISOString(),
     };
 }

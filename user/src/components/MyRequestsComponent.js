@@ -855,7 +855,6 @@ export class MyRequests {
                             ${isPast ? '<span style="background:#f3f4f6;color:#6b7280;padding:0.15rem 0.5rem;border-radius:0.375rem;font-size:0.7rem;font-weight:600;">Past</span>' : ""}
                         </div>
                         <div style="display:flex;gap:1rem;font-size:0.72rem;color:#64748b;flex-wrap:wrap;">
-                            <span>Reservation no. ${escapeHtml(req.reservationCode || req.id)}</span>
                             <span>${formatDate(req.date)}</span>
                             <span>${convertTo12Hour(req.startTime)}–${convertTo12Hour(req.endTime)}</span>
                             <span>${req.attendees} pax</span>

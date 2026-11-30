@@ -824,6 +824,21 @@ export function createRequestsRouter() {
         req.auth.kind === "admin" &&
         payload.source === "walk_in" &&
         payload.user_type === "guest" &&
+        payload.status !== "blocked"
+      ) {
+        const normalizedContact = normalizePhilippineMobileNumber(payload.contact);
+        if (!normalizedContact) {
+          return res.status(400).json({
+            success: false,
+            message: "Enter a valid Philippine mobile number.",
+          });
+        }
+        payload.contact = normalizedContact;
+      }
+      if (
+        req.auth.kind === "admin" &&
+        payload.source === "walk_in" &&
+        payload.user_type === "guest" &&
         !payload.guest_id &&
         /^09\d{9}$/.test(payload.contact)
       ) {

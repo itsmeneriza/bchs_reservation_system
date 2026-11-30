@@ -22,7 +22,7 @@ export class AuthService {
         const client = createServiceRoleSupabaseClient();
         const { data: guest, error } = await client
             .from('guests')
-            .select('id, mobile_number')
+            .select('id, full_name, email, mobile_number')
             .eq('mobile_number', phoneNumber)
             .maybeSingle();
 
@@ -54,6 +54,19 @@ export class AuthService {
 
     static async updateGuestProfile(guestId, profile) {
         const client = createServiceRoleSupabaseClient();
+        const { data: currentGuest, error: currentGuestError } = await client
+            .from('guests')
+            .select('mobile_number')
+            .eq('id', guestId)
+            .maybeSingle();
+
+        if (currentGuestError) throw new Error(currentGuestError.message);
+        if (!currentGuest) {
+            const notFoundError = new Error('User profile was not found.');
+            notFoundError.statusCode = 404;
+            throw notFoundError;
+        }
+
         const { data: guest, error } = await client
             .from('guests')
             .update({
@@ -78,6 +91,6 @@ export class AuthService {
             throw notFoundError;
         }
 
-        return guest;
+        return { guest, previousMobileNumber: currentGuest.mobile_number };
     }
 }
