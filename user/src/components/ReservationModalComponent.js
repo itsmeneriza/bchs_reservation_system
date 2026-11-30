@@ -23,6 +23,19 @@ import { Calendar } from "./CalendarComponent.js";
 import { TimeSlots } from "./TimeSlotsComponent.js";
 import { showToast } from "./NotificationComponent.js";
 
+function getReservationProfileDetails(user = state.user) {
+  if (!user) return { name: "", email: "", contact: "" };
+
+  const isStaff = user.isStaff === true;
+  return {
+    name: user.name || user.full_name || "",
+    email: user.email || "",
+    contact: isStaff
+      ? user.staff_id || user.staffId || user.phone || ""
+      : user.phone || user.mobile_number || "",
+  };
+}
+
 export class ReservationModal {
   constructor() {
     this.modal = document.getElementById("request-modal");
@@ -35,9 +48,6 @@ export class ReservationModal {
     this.editingVisitSchedule = null;
 
     this.inputs = {
-      name: document.getElementById("req-name"),
-      email: document.getElementById("req-email"),
-      contact: document.getElementById("req-contact"),
       date: document.getElementById("req-date-input") || { value: "" }, // real input shown in edit mode
       attendees: document.getElementById("req-attendees"),
       purposeSelect: document.getElementById("req-purpose-select"),
@@ -231,21 +241,6 @@ export class ReservationModal {
         if (el) el.value = val ?? "";
       };
 
-      set("req-name", prefill.name || "");
-      set("req-email", prefill.email || "");
-      set("req-contact", prefill.contact || "");
-
-      // Lock identity fields
-      ["req-name", "req-email", "req-contact"].forEach((id) => {
-        const el = document.getElementById(id);
-        if (el) {
-          el.readOnly = true;
-          el.style.background = "#f1f5f9";
-          el.style.color = "#64748b";
-          el.style.cursor = "not-allowed";
-        }
-      });
-
       set("req-attendees", prefill.attendees || "");
 
       // Purpose dropdown
@@ -332,38 +327,11 @@ export class ReservationModal {
       // Mark edit mode
       this.modal.dataset.editId = editingId;
     } else {
-      // Auto-fill for logged-in users (new reservation)
-      if (state.user) {
-        if (state.user.phone) this.inputs.contact.value = state.user.phone;
-        if (state.user.isStaff) {
-          if (state.user.name) this.inputs.name.value = state.user.name;
-          if (state.user.email) this.inputs.email.value = state.user.email;
-          [this.inputs.name, this.inputs.email].forEach((input) => {
-            input.readOnly = true;
-            input.style.background = "#f1f5f9";
-            input.style.color = "#64748b";
-            input.style.cursor = "not-allowed";
-          });
-        }
-      }
       this.updateAvailableTimes();
       if (prefill) {
         this.inputs.startTime.value = prefill.startTime || "";
         this.inputs.endTime.value = prefill.endTime || "";
       }
-    }
-
-    if (state.user?.isStaff) {
-      const contactLabel = document.getElementById("req-contact-label");
-      const staffId = state.user.staff_id || state.user.staffId || "";
-      if (contactLabel) contactLabel.textContent = "Staff ID Number *";
-      this.inputs.contact.type = "text";
-      this.inputs.contact.placeholder = "Enter your staff ID";
-      this.inputs.contact.value = staffId;
-      this.inputs.contact.readOnly = true;
-      this.inputs.contact.style.background = "#f1f5f9";
-      this.inputs.contact.style.color = "#64748b";
-      this.inputs.contact.style.cursor = "not-allowed";
     }
 
     if (options.utilitiesOnly) {
@@ -678,20 +646,6 @@ export class ReservationModal {
     // Hide date picker (only shown in edit mode)
     const dateGroup = document.getElementById("req-date-group");
     if (dateGroup) dateGroup.style.display = "none";
-    const contactLabel = document.getElementById("req-contact-label");
-    if (contactLabel) contactLabel.textContent = "Contact Number *";
-    this.inputs.contact.type = "tel";
-    this.inputs.contact.placeholder = "e.g., 09123456789";
-    // Unlock identity fields
-    ["req-name", "req-email", "req-contact"].forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) {
-        el.readOnly = false;
-        el.style.background = "";
-        el.style.color = "";
-        el.style.cursor = "";
-      }
-    });
     import("./FacilityListComponent.js").then(({ FacilityList }) =>
       new FacilityList().render(0),
     );
@@ -985,11 +939,20 @@ export class ReservationModal {
       this.inputs.purposeSelect.value === "other"
         ? this.inputs.purposeCustom.value
         : this.inputs.purposeSelect.value;
+    const profileDetails = getReservationProfileDetails();
+    if (
+      !profileDetails.name.trim() ||
+      !profileDetails.email.trim() ||
+      !profileDetails.contact.trim()
+    ) {
+      return showToast(
+        "Please complete your profile information before submitting a reservation.",
+        "error",
+      );
+    }
 
     const formData = {
-      name: this.inputs.name.value,
-      email: this.inputs.email.value,
-      contact: this.inputs.contact.value,
+      ...profileDetails,
       date: this.inputs.date.value,
       startTime: this.inputs.startTime.value,
       endTime: this.inputs.endTime.value,
