@@ -1376,6 +1376,43 @@ body {
   font-size: 0.9rem;
 }
 
+.manual-phone-input {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  border: 1px solid #cbd5e1;
+  border-radius: 0.5rem;
+  background: white;
+}
+
+.manual-phone-input > span {
+  padding: 0.65rem 0.75rem;
+  border-right: 1px solid #cbd5e1;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.manual-phone-input .input {
+  min-width: 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  box-shadow: none;
+}
+
+.manual-phone-input:focus-within {
+  border-color: #800020;
+  box-shadow: 0 0 0 3px rgba(128, 0, 32, 0.1);
+}
+
+.manual-reservation-modal #manualContactNumberGroup > small {
+  display: block;
+  color: #64748b;
+  font-size: 0.72rem;
+}
+
 .form-group label {
   font-size: 14px;
   font-weight: 500;

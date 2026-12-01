@@ -65,6 +65,7 @@ function updateManualRequesterFields() {
   const nameGroup = document.getElementById("manualNameGroup");
   const contactNumberGroup = document.getElementById("manualContactNumberGroup");
   const nameLabel = document.getElementById("manualNameLabel");
+  const contactNumberLabel = document.getElementById("manualContactNumberLabel");
   const contactNumber = document.getElementById("manualContactNumber");
 
   if (staffIdGroup) staffIdGroup.style.display = isStaff ? "block" : "none";
@@ -76,10 +77,15 @@ function updateManualRequesterFields() {
     nameLabel.textContent = isStaff
       ? "Full Name *"
       : "Name *";
+  if (contactNumberLabel)
+    contactNumberLabel.textContent = isStaff
+      ? "Staff Contact Number *"
+      : "Contact Number *";
   manualStaffLookupVersion += 1;
   clearManualStaffDetails();
   if (contactNumber) {
-    contactNumber.value = isStaff ? "" : "+63";
+    contactNumber.value = "";
+    contactNumber.placeholder = "9171234567";
     contactNumber.required = true;
     contactNumber.readOnly = false;
     contactNumber.style.removeProperty("background");
@@ -95,12 +101,7 @@ function updateManualRequesterFields() {
 
 window.formatAdminContactInput = function (input) {
   if (!input) return;
-  if (!input.value.startsWith("+63")) {
-    input.value = "+63";
-    return;
-  }
-  const suffix = input.value.slice(3).replace(/\D/g, "").slice(0, 10);
-  input.value = "+63" + suffix;
+  input.value = input.value.replace(/\D/g, "").slice(0, 10);
 };
 
 window.lookupManualStaff = async function () {
@@ -151,12 +152,19 @@ window.lookupManualStaff = async function () {
       staff.phone_number ||
       "";
     const contactInput = document.getElementById("manualContactNumber");
-    contactInput.value =
-      staffContact === ""
-        ? ""
-        : staffContact.startsWith("09")
-          ? `+63${staffContact.slice(1)}`
-          : staffContact;
+    if (staffContact === "") {
+      contactInput.value = "";
+    } else {
+      const contactDigits = staffContact.replace(/\D/g, "");
+      const localContactDigits = contactDigits.startsWith("63")
+        ? contactDigits.slice(2)
+        : contactDigits.startsWith("0")
+          ? contactDigits.slice(1)
+          : contactDigits;
+      contactInput.value = DateUtils.isValidPHPhone(localContactDigits)
+        ? localContactDigits
+        : staffContact;
+    }
     contactInput.readOnly = false;
     contactInput.style.removeProperty("background");
     contactInput.style.removeProperty("color");
@@ -349,7 +357,7 @@ function openAddReservationModal(selectedDate) {
   document.getElementById("manualAttendees").value = "";
   document.getElementById("manualStartTime").value = "08:00";
   document.getElementById("manualEndTime").value = "10:00";
-  document.getElementById("manualContactNumber").value = "+63";
+  document.getElementById("manualContactNumber").value = "";
   document.getElementById("admin-facility-suggestion").style.display = "none";
 
   renderAdminFacilityPicker(0);
@@ -381,7 +389,7 @@ window.closeAddReservationModal = () => {
     const el = document.getElementById(id);
     if (el) el.value = "";
   });
-  document.getElementById("manualContactNumber").value = "+63";
+  document.getElementById("manualContactNumber").value = "";
   document.getElementById("purposeOtherBox").style.display = "none";
   document.getElementById("purposeOtherBox").value = "";
   document.getElementById("manualAttendees").value = "";
@@ -622,7 +630,7 @@ async function saveManualReservation() {
     : contactDigits.startsWith("0")
       ? contactDigits.slice(1)
       : contactDigits;
-  const hasContactNumber = rawContact !== "" && rawContact !== "+63";
+  const hasContactNumber = rawContact !== "";
   if (!hasContactNumber) {
     showToast(
       isStaff

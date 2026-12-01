@@ -1187,19 +1187,26 @@
               <small id="manualStaffLookupStatus" aria-live="polite"></small>
             </div>
             <div class="form-group" id="manualContactNumberGroup">
-              <label for="manualContactNumber">Contact Number</label>
-              <input
-                type="tel"
-                class="input"
-                id="manualContactNumber"
-                value="+63"
-                placeholder="9XXXXXXXXX"
-                inputmode="tel"
-                maxlength="13"
-                autocomplete="tel"
-                required
-                oninput="formatAdminContactInput(this)"
-              />
+              <label id="manualContactNumberLabel" for="manualContactNumber"
+                >Contact Number *</label
+              >
+              <div class="manual-phone-input">
+                <span>+63</span>
+                <input
+                  type="tel"
+                  class="input"
+                  id="manualContactNumber"
+                  value=""
+                  placeholder="9171234567"
+                  inputmode="tel"
+                  maxlength="10"
+                  autocomplete="tel-national"
+                  pattern="9[0-9]{9}"
+                  required
+                  oninput="formatAdminContactInput(this)"
+                />
+              </div>
+              <small>Enter 10 digits after +63 (e.g. 9171234567).</small>
             </div>
             <div class="form-group" id="manualEmailGroup">
               <label for="manualEmail">Email Address</label>
