@@ -2142,7 +2142,7 @@
                 <div id="visitCalendar"></div>
               </section>
               <section
-                class="visit-builder-section"
+                class="visit-builder-section visit-builder-time-section"
                 aria-labelledby="visitTimesTitle"
               >
                 <div class="visit-builder-section-heading">
@@ -2157,13 +2157,21 @@
                   onclick="addVisitSlot()"
                   style="display: block; margin: 10px auto 0"
                 >
-                  + Add Selected Date &amp; Time Options
+                  + Add Selected Date &amp; Time
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-outline btn-sm visit-clear-button"
+                  id="clearVisitSlotsButton"
+                  onclick="clearVisitSlots()"
+                >
+                  Clear Options
                 </button>
               </section>
             </div>
             <div
               id="visitSlotList"
-              style="display: flex; flex-direction: column; gap: 6px"
+              class="visit-slot-list"
             ></div>
             <div
               id="adminRescheduleNoteSection"

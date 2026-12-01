@@ -5,6 +5,7 @@ import {
   createSupabaseClient,
 } from "../services/supabaseClient.js";
 import { consumeCancellationOtp } from "../services/cancellationOtpStore.js";
+import { isVisitDateAtLeastFourDaysBeforeEvent } from "./visitDateValidation.js";
 
 const INTERNAL_FIELDS = new Set([
   "_editedByUser",
@@ -1128,20 +1129,10 @@ export function createRequestsRouter() {
         }
         if (Object.hasOwn(authorizedChanges, "visitOptions")) {
           const eventDate = String(existing.date || "");
-          const eventStartMinutes = getTimeMinutes(existing.start_time);
           const validOptions = authorizedChanges.visitOptions.every((option) => {
             if (!option || typeof option !== "object") return false;
             const visitDate = String(option.date || "").trim();
-            const visitTime = String(option.startTime || option.time || "").trim();
-            if (!/^\d{4}-\d{2}-\d{2}$/.test(visitDate)) return false;
-            if (visitDate > eventDate) return false;
-            if (visitDate < eventDate) return true;
-            const visitStartMinutes = getTimeMinutes(visitTime);
-            return (
-              eventStartMinutes !== null &&
-              visitStartMinutes !== null &&
-              visitStartMinutes < eventStartMinutes
-            );
+            return isVisitDateAtLeastFourDaysBeforeEvent(visitDate, eventDate);
           });
           if (
             Array.isArray(authorizedChanges.visitOptions) &&
@@ -1150,7 +1141,7 @@ export function createRequestsRouter() {
             return res.status(400).json({
               success: false,
               message:
-                "All visit options must be scheduled before the event date or start time.",
+                "All visit options must be scheduled at least 4 days before the event.",
             });
           }
         }

@@ -82,22 +82,26 @@ function _isAllowedVisitDate(date) {
   return !date || date >= _getEarliestVisitDate();
 }
 
-function _isVisitBeforeEvent(date, time) {
+function _isVisitDateAllowedForEvent(date) {
   if (currentModalMode === "RESCHEDULE_OR_REJECT") return true;
 
   const request = requests.find((item) => item.id === selectedRequestToEdit);
   if (!request || !_isAllowedVisitDate(date) || !request.date) return false;
 
-  if (date < request.date) return true;
-  if (date > request.date) return false;
-
-  const visitStartMinutes = parseTimeToMinutes(time);
-  const eventStartMinutes = parseTimeToMinutes(request.startTime);
-  return (
-    visitStartMinutes !== null &&
-    eventStartMinutes !== null &&
-    visitStartMinutes < eventStartMinutes
-  );
+  const match = String(request.date).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return false;
+  const [, year, month, day] = match.map(Number);
+  const lastAllowedDate = new Date(Date.UTC(year, month - 1, day));
+  if (
+    lastAllowedDate.getUTCFullYear() !== year ||
+    lastAllowedDate.getUTCMonth() !== month - 1 ||
+    lastAllowedDate.getUTCDate() !== day
+  ) {
+    return false;
+  }
+  lastAllowedDate.setUTCDate(lastAllowedDate.getUTCDate() - 4);
+  const cutoff = `${lastAllowedDate.getUTCFullYear()}-${String(lastAllowedDate.getUTCMonth() + 1).padStart(2, "0")}-${String(lastAllowedDate.getUTCDate()).padStart(2, "0")}`;
+  return date <= cutoff;
 }
 
 function getVisitDateAvailability(date) {
@@ -106,7 +110,7 @@ function getVisitDateAvailability(date) {
   }
   const choices = getVisitTimeChoices();
   const available = choices.filter((choice) =>
-    _isVisitBeforeEvent(date, choice.value),
+    _isVisitDateAllowedForEvent(date),
   ).length;
   return { available, total: choices.length };
 }
@@ -174,7 +178,8 @@ function renderVisitCalendar() {
       hasAvailabilityData &&
       availability.available > 0 &&
       availability.available < availability.total;
-    const unavailable = !_isAllowedVisitDate(date) || full;
+    const unavailable =
+      !_isAllowedVisitDate(date) || full || availability.available === 0;
     const classes = [
       "visit-calendar-day",
       selected ? "selected" : "",
@@ -226,7 +231,7 @@ function renderVisitTimeOptions() {
   if (currentModalMode === "QUEUE_REVIEW" && selectedVisitDates.length) {
     choices = choices.filter((choice) =>
       selectedVisitDates.some((date) =>
-        _isVisitBeforeEvent(date, choice.value),
+        _isVisitDateAllowedForEvent(date),
       ),
     );
   } else if (currentModalMode === "RESCHEDULE_OR_REJECT" && selectedVisitDates.length) {
@@ -500,7 +505,7 @@ window.addVisitSlot = function () {
           addedCount++;
         }
       } else {
-        if (!_isVisitBeforeEvent(date, time)) {
+        if (!_isVisitDateAllowedForEvent(date)) {
           beforeEventCount++;
           return;
         }
@@ -521,7 +526,7 @@ window.addVisitSlot = function () {
   if (addedCount === 0) {
     if (beforeEventCount > 0) {
       showToast(
-        "Visit options must be scheduled before the event date or start time.",
+        "Visit options must be scheduled at least 4 days before the event.",
         "error",
       );
       return;
@@ -570,12 +575,22 @@ window.removeVisitSlot = function (idx) {
   renderVisitSlotList();
 };
 
+window.clearVisitSlots = function () {
+  pendingVisitOptions = [];
+  selectedVisitDates = [];
+  selectedVisitTimes = [];
+  renderVisitCalendar();
+  updateVisitDateSelectionCount();
+  renderVisitTimeOptions();
+  renderVisitSlotList();
+};
+
 /** Render the current pendingVisitOptions into #visitSlotList */
 function renderVisitSlotList() {
   const list = document.getElementById("visitSlotList");
   if (!list) return;
   if (pendingVisitOptions.length === 0) {
-    list.innerHTML = `<p style="font-size:12px;color:#94a3b8;margin:0;">${currentModalMode === "RESCHEDULE_OR_REJECT" ? "No alternate schedules added yet." : "No visit slots added yet."}</p>`;
+    list.innerHTML = `<p class="visit-slot-empty">${currentModalMode === "RESCHEDULE_OR_REJECT" ? "No alternate schedules added yet." : "No visit slots added yet."}</p>`;
     const saveBtn = document.getElementById("saveEdit");
     if (
       saveBtn &&
@@ -592,16 +607,24 @@ function renderVisitSlotList() {
     }
     return;
   }
-  list.innerHTML = pendingVisitOptions
-    .map(
-      (s, i) => `
-        <div style="display:flex;align-items:center;justify-content:space-between;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:7px 10px;font-size:13px;">
-            <span style="font-weight:600;color:#1e293b;">${formatDateSimple(s.date)} · ${s.startTime && s.endTime ? `${convertTo12Hour(s.startTime)}–${convertTo12Hour(s.endTime)}` : s.time}</span>
-            <button type="button" onclick="removeVisitSlot(${i})" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:16px;line-height:1;padding:0 2px;" title="Remove">×</button>
-        </div>
-    `,
-    )
-    .join("");
+  const renderOptions = (options, startIndex) =>
+    options
+      .map(
+        (slot, index) => `
+          <div style="display:flex;align-items:center;justify-content:space-between;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:7px 10px;font-size:13px;">
+              <span style="font-weight:600;color:#1e293b;">${formatDateSimple(slot.date)} · ${slot.startTime && slot.endTime ? `${convertTo12Hour(slot.startTime)}–${convertTo12Hour(slot.endTime)}` : slot.time}</span>
+              <button type="button" onclick="removeVisitSlot(${startIndex + index})" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:16px;line-height:1;padding:0 2px;" title="Remove">×</button>
+          </div>
+      `,
+      )
+      .join("");
+  list.innerHTML = `
+    <div class="visit-slot-column">${renderOptions(pendingVisitOptions.slice(0, 7), 0)}</div>
+    ${
+      pendingVisitOptions.length > 7
+        ? `<div class="visit-slot-column">${renderOptions(pendingVisitOptions.slice(7), 7)}</div>`
+        : ""
+    }`;
   // Update save button label
   const saveBtn = document.getElementById("saveEdit");
   if (
@@ -1026,7 +1049,7 @@ window.openEditModal = (id, mode = "FULL_EDIT") => {
   if (addVisitSlotButton)
     addVisitSlotButton.textContent = isRescheduleMode
       ? "+ Add Alternate Schedules"
-      : "+ Add Selected Date & Time Options";
+      : "+ Add Selected Date & Time";
   if (adminRescheduleNoteSection)
     adminRescheduleNoteSection.style.display = isRescheduleMode ? "" : "none";
   if (adminRescheduleNote)
@@ -1064,10 +1087,7 @@ window.openEditModal = (id, mode = "FULL_EDIT") => {
         : _normalizeOptions(
             Array.isArray(r.visitOptions) ? r.visitOptions : [],
           ).filter((option) =>
-            _isVisitBeforeEvent(
-              option.date,
-              String(option.startTime || option.time || ""),
-            ),
+            _isVisitDateAllowedForEvent(option.date),
           );
       renderVisitSlotList();
       selectedVisitDates = [];
@@ -1561,14 +1581,11 @@ async function savereservationChanges() {
     Array.isArray(update.visitOptions) &&
     update.visitOptions.some(
       (option) =>
-        !_isVisitBeforeEvent(
-          option.date,
-          String(option.startTime || option.time || ""),
-        ),
+        !_isVisitDateAllowedForEvent(option.date),
     )
   ) {
     showToast(
-      "All visit options must be scheduled before the event date or start time.",
+      "All visit options must be scheduled at least 4 days before the event.",
       "error",
     );
     return;

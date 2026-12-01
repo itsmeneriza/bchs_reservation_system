@@ -390,6 +390,45 @@ html {
   background: #fff;
 }
 
+.visit-builder-time-section {
+  display: flex;
+  flex-direction: column;
+}
+
+.visit-clear-button {
+  display: block;
+  margin: auto 0 0 auto;
+  border-color: #fecaca;
+  color: #b91c1c;
+}
+
+.visit-clear-button:hover {
+  background: #fef2f2;
+}
+
+.visit-slot-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 6px;
+}
+
+.visit-slot-column {
+  display: flex;
+  min-width: 0;
+  max-height: 300px;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+}
+
+.visit-slot-empty {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: #94a3b8;
+  font-size: 12px;
+}
+
 .visit-builder-section-heading,
 .visit-calendar-toolbar {
   display: flex;
