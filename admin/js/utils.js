@@ -294,28 +294,42 @@ window.refreshManualConflicts = function () {
  * Call whenever location or date changes.
  */
 window.refreshEventConflicts = function () {
-  const location = document.getElementById("eventLocation")?.value;
+  const locations =
+    typeof getSelectedEventLocations === "function"
+      ? getSelectedEventLocations()
+      : [];
   const dateStr = document.getElementById("eventStartDate")?.value;
   const startTime = document.getElementById("eventStartTime")?.value;
   const endTime = document.getElementById("eventEndTime")?.value;
-  if (!location || !dateStr) return;
-  const facilityId = location.toLowerCase();
+  if (!locations.length || !dateStr) {
+    const banner = document.getElementById("event-conflict-warning");
+    if (banner) banner.style.display = "none";
+    return;
+  }
   const saveBtn = document.getElementById("saveEventBtn");
   const excluded = saveBtn?._editingId ? "event_" + saveBtn._editingId : null;
-  const taken = getAdminBookedHours(facilityId, dateStr, excluded);
+  const taken = new Set(
+    locations.flatMap((location) =>
+      getAdminBookedHours(location.toLowerCase(), dateStr, excluded),
+    ),
+  );
   applyConflictStyling(document.getElementById("eventStartTime"), taken);
   applyConflictStyling(document.getElementById("eventEndTime"), taken);
 
   // Show inline warning banner
   const banner = document.getElementById("event-conflict-warning");
   if (!banner) return;
-  const conflict = adminCheckConflict(
-    facilityId,
-    dateStr,
-    startTime,
-    endTime,
-    excluded,
-  );
+  const conflict = locations
+    .map((location) =>
+      adminCheckConflict(
+        location.toLowerCase(),
+        dateStr,
+        startTime,
+        endTime,
+        excluded,
+      ),
+    )
+    .find(Boolean);
   if (conflict) {
     const isBlock = conflict.status === "blocked";
     banner.innerHTML = isBlock

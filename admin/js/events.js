@@ -5,6 +5,74 @@
 
 // ─── Open / Close Modal ───────────────────────────────────────────────────────
 
+window.renderEventLocationOptions = function () {
+  const list = document.getElementById("eventLocationCheckboxList");
+  if (!list) return;
+  list.querySelectorAll('input[name="eventLocation"]:not([value="all"])').forEach(
+    (checkbox) => checkbox.closest("label")?.remove(),
+  );
+  _getAdminFacilities().forEach((facility) => {
+    const label = document.createElement("label");
+    label.className = "facility-checkbox-item";
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.name = "eventLocation";
+    checkbox.value = facility.name;
+    checkbox.setAttribute("onchange", "handleEventLocationChange()");
+    label.appendChild(checkbox);
+    label.append(facility.name);
+    list.appendChild(label);
+  });
+};
+
+window.toggleAllEventLocations = function (allCheckbox) {
+  document
+    .querySelectorAll('input[name="eventLocation"]:not([value="all"])')
+    .forEach((checkbox) => {
+      checkbox.checked = allCheckbox.checked;
+    });
+  refreshEventConflicts();
+};
+
+window.handleEventLocationChange = function () {
+  const allCheckbox = document.querySelector(
+    'input[name="eventLocation"][value="all"]',
+  );
+  const facilityCheckboxes = Array.from(
+    document.querySelectorAll(
+      'input[name="eventLocation"]:not([value="all"])',
+    ),
+  );
+  if (allCheckbox) {
+    allCheckbox.checked =
+      facilityCheckboxes.length > 0 &&
+      facilityCheckboxes.every((checkbox) => checkbox.checked);
+  }
+  refreshEventConflicts();
+};
+
+function getSelectedEventLocations() {
+  const allCheckbox = document.querySelector(
+    'input[name="eventLocation"][value="all"]',
+  );
+  if (allCheckbox?.checked) {
+    return _getAdminFacilities().map((facility) => facility.name);
+  }
+  return Array.from(
+    document.querySelectorAll(
+      'input[name="eventLocation"]:checked:not([value="all"])',
+    ),
+  ).map((checkbox) => checkbox.value);
+}
+
+function clearEventLocationSelections() {
+  document
+    .querySelectorAll('input[name="eventLocation"]')
+    .forEach((checkbox) => {
+      checkbox.checked = false;
+    });
+}
+
 function openAddEventModal(date) {
   if (!facilities.length) {
     showToast("Facilities could not be loaded. Please try again later.", "error");
@@ -20,6 +88,8 @@ function openAddEventModal(date) {
   document.getElementById("eventEndTime").innerHTML = timeOptions;
   document.getElementById("eventStartTime").value = "08:00";
   document.getElementById("eventEndTime").value = "10:00";
+  clearEventLocationSelections();
+  renderEventLocationOptions();
   modal.classList.add("active");
   ["eventStartTime", "eventEndTime"].forEach((id) => {
     const el = document.getElementById(id);
@@ -38,6 +108,7 @@ window.closeAddEventModal = () => {
   saveBtn.textContent = "Post Event";
   saveBtn.onclick = saveNewEvent;
   delete saveBtn._editingId;
+  clearEventLocationSelections();
   modal.classList.remove("active");
 };
 
@@ -49,13 +120,13 @@ async function saveNewEvent() {
   const endDate = document.getElementById("eventEndDate").value;
   const startVal = document.getElementById("eventStartTime").value;
   const endVal = document.getElementById("eventEndTime").value;
-  const location = document.getElementById("eventLocation").value;
+  const locations = getSelectedEventLocations();
   const description = document.getElementById("eventDescription").value.trim();
   const imageUrl = document.getElementById("eventImageUrl").value.trim();
 
-  if (!title || !startDate || !endDate || !startVal || !endVal || !description) {
+  if (!title || !startDate || !endDate || !startVal || !endVal || !locations.length || !description) {
     alert(
-      "Please fill in all required fields (Title, Start Date, End Date, Time, Description).",
+      "Please fill in all required fields (Title, Start Date, End Date, Time, Location, Description).",
     );
     return;
   }
@@ -69,22 +140,26 @@ async function saveNewEvent() {
   }
 
   // Hard conflict check — block save if time overlaps any existing reservation
-  const facilityId = location.toLowerCase();
   const saveBtn = document.getElementById("saveEventBtn");
   const excludeId = saveBtn._editingId ? "evt_" + saveBtn._editingId : null;
-  const existingConflict = adminCheckConflict(
-    facilityId,
-    startDate,
-    startVal,
-    endVal,
-    excludeId,
-  );
+  const existingConflict = locations
+    .map((location) => ({
+      location,
+      conflict: adminCheckConflict(
+        location.toLowerCase(),
+        startDate,
+        startVal,
+        endVal,
+        excludeId,
+      ),
+    }))
+    .find((item) => item.conflict);
   if (existingConflict) {
-    const isBlock = existingConflict.status === "blocked";
+    const isBlock = existingConflict.conflict.status === "blocked";
     showToast(
       isBlock
-        ? `Cannot save: facility is blocked for this time slot.`
-        : `Cannot save: time conflicts with "${existingConflict.name}" (${existingConflict.startTime}–${existingConflict.endTime}).`,
+        ? `Cannot save: ${existingConflict.location} is blocked for this time slot.`
+        : `Cannot save: ${existingConflict.location} conflicts with "${existingConflict.conflict.name}" (${existingConflict.conflict.startTime}–${existingConflict.conflict.endTime}).`,
       "error",
     );
     return;
@@ -100,22 +175,36 @@ async function saveNewEvent() {
       startDate,
       endDate,
       time,
-      location,
+      location: locations[0],
       description,
       imageUrl,
     });
     if (!saved) return;
+    for (const location of locations.slice(1)) {
+      const created = await _createEvent({
+        title,
+        startDate,
+        endDate,
+        time,
+        location,
+        description,
+        imageUrl,
+      });
+      if (!created) return;
+    }
   } else {
-    const saved = await _createEvent({
-      title,
-      startDate,
-      endDate,
-      time,
-      location,
-      description,
-      imageUrl,
-    });
-    if (!saved) return;
+    for (const location of locations) {
+      const saved = await _createEvent({
+        title,
+        startDate,
+        endDate,
+        time,
+        location,
+        description,
+        imageUrl,
+      });
+      if (!saved) return;
+    }
   }
 
   saveBtn.textContent = "Post Event";
@@ -279,7 +368,13 @@ window.openEditEventModal = (id) => {
   document.getElementById("eventEndDate").min = startDate;
   document.getElementById("eventDescription").value = ev.description || "";
   document.getElementById("eventImageUrl").value = ev.image || "";
-  document.getElementById("eventLocation").value = ev.location || "Auditorium";
+  clearEventLocationSelections();
+  renderEventLocationOptions();
+  const selectedLocation = String(ev.location || "");
+  const locationCheckbox = Array.from(
+    document.querySelectorAll('input[name="eventLocation"]:not([value="all"])'),
+  ).find((checkbox) => checkbox.value === selectedLocation);
+  if (locationCheckbox) locationCheckbox.checked = true;
 
   const [start, end] = parseEventTime(ev.time);
   document.getElementById("eventStartTime").value = start;

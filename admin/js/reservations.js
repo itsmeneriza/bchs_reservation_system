@@ -228,24 +228,8 @@ function populateFacilitySelects() {
       )
       .join("");
 
-  const eventLocation = document.getElementById("eventLocation");
-  if (eventLocation) {
-    const selectedFacilityId =
-      facilities.find((facility) => facility.name === eventLocation.value)?.id ||
-      eventLocation.value;
-    eventLocation.innerHTML = source.length
-      ? source
-          .map(
-            (facility) =>
-              `<option value="${escapeAdminText(facility.name)}" data-facility-id="${escapeAdminText(facility.id)}">${escapeAdminText(facility.name)}</option>`,
-          )
-          .join("")
-      : '<option value="">No facilities available</option>';
-    const selectedFacility = facilities.find(
-      (facility) =>
-        facility.id === selectedFacilityId || facility.name === selectedFacilityId,
-    );
-    if (selectedFacility) eventLocation.value = selectedFacility.name;
+  if (typeof renderEventLocationOptions === "function") {
+    renderEventLocationOptions();
   }
 
   renderAdminFacilityPicker();

@@ -725,27 +725,21 @@
               <select class="select" id="eventEndTime"></select>
             </div>
             <div class="form-group">
-              <label>Location *</label>
-              <select
-                class="select"
-                id="eventLocation"
-                onchange="
-                  (function () {
-                    const to = buildTimeOptions();
-                    const s = document.getElementById('eventStartTime');
-                    const e = document.getElementById('eventEndTime');
-                    const sv = s.value,
-                      ev = e.value;
-                    s.innerHTML = to;
-                    e.innerHTML = to;
-                    s.value = sv;
-                    e.value = ev;
-                    refreshEventConflicts();
-                  })()
-                "
+              <label>Locations *</label>
+              <div
+                id="eventLocationCheckboxList"
+                class="facility-checkbox-grid event-location-checkbox-grid"
               >
-                <option value="">Loading facilities...</option>
-              </select>
+                <label class="facility-checkbox-item">
+                  <input
+                    type="checkbox"
+                    name="eventLocation"
+                    value="all"
+                    onchange="toggleAllEventLocations(this)"
+                  />
+                  <strong>ALL FACILITIES</strong>
+                </label>
+              </div>
             </div>
 
             <div
