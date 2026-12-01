@@ -377,6 +377,79 @@
                 >0 approved</span
               >
             </div>
+            <div
+              style="
+                display: flex;
+                gap: 0.75rem;
+                flex-wrap: wrap;
+                align-items: center;
+                margin-bottom: 1rem;
+              "
+            >
+              <input
+                type="text"
+                id="approved-search-name"
+                placeholder="Search by name..."
+                oninput="filterApproved()"
+                style="
+                  flex: 1;
+                  min-width: 160px;
+                  padding: 8px 12px;
+                  border: 1px solid #e2e8f0;
+                  border-radius: 6px;
+                  font-size: 0.875rem;
+                "
+              />
+              <select
+                id="approved-filter-facility"
+                onchange="filterApproved()"
+                style="
+                  padding: 8px 12px;
+                  border: 1px solid #e2e8f0;
+                  border-radius: 6px;
+                  font-size: 0.875rem;
+                  background: white;
+                "
+              >
+                <option value="">All Facilities</option>
+                <option value="auditorium">Auditorium</option>
+                <option value="library">Library</option>
+                <option value="grounds">Grounds</option>
+                <option value="avr">AVR</option>
+                <option value="gym">Gym</option>
+              </select>
+              <select
+                id="approved-filter-status"
+                onchange="filterApproved()"
+                style="
+                  padding: 8px 12px;
+                  border: 1px solid #e2e8f0;
+                  border-radius: 6px;
+                  font-size: 0.875rem;
+                  background: white;
+                "
+              >
+                <option value="">All Statuses</option>
+                <option value="free">Free</option>
+                <option value="paid">Paid</option>
+                <option value="half_paid">Half Paid</option>
+                <option value="unpaid">Unpaid</option>
+              </select>
+              <button
+                onclick="clearApprovedFilters()"
+                style="
+                  padding: 8px 14px;
+                  border: 1px solid #e2e8f0;
+                  border-radius: 6px;
+                  font-size: 0.875rem;
+                  background: white;
+                  cursor: pointer;
+                  color: #64748b;
+                "
+              >
+                Clear
+              </button>
+            </div>
             <div class="scroll-area">
               <table class="table" id="approvedTable">
                 <thead>

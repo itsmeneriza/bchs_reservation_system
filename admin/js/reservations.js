@@ -940,6 +940,36 @@ function renderConfirmed() {
 
 // ─── Render Approved ──────────────────────────────────────────────────────────
 
+function filterApproved() {
+  const name = (
+    document.getElementById("approved-search-name")?.value || ""
+  ).toLowerCase();
+  const facility =
+    document.getElementById("approved-filter-facility")?.value || "";
+  const status =
+    document.getElementById("approved-filter-status")?.value || "";
+
+  document.querySelectorAll("#approvedTableBody tr[data-id]").forEach((row) => {
+    const matchName =
+      !name || (row.dataset.name || "").toLowerCase().includes(name);
+    const matchFacility = !facility || row.dataset.facility === facility;
+    const matchStatus = !status || row.dataset.status === status;
+    row.style.display = matchName && matchFacility && matchStatus ? "" : "none";
+  });
+}
+
+function clearApprovedFilters() {
+  [
+    "approved-search-name",
+    "approved-filter-facility",
+    "approved-filter-status",
+  ].forEach((id) => {
+    const element = document.getElementById(id);
+    if (element) element.value = "";
+  });
+  filterApproved();
+}
+
 function renderApproved() {
   const body = document.getElementById("approvedTableBody");
   if (!body) return;
@@ -951,7 +981,14 @@ function renderApproved() {
         !r.isSchoolEvent &&
         !r.isFullDayBlock,
     )
-    .sort((a, b) => a.date.localeCompare(b.date));
+    .sort((a, b) => {
+      const aSubmittedAt = Date.parse(a.submittedAt || "");
+      const bSubmittedAt = Date.parse(b.submittedAt || "");
+      return (
+        (Number.isNaN(bSubmittedAt) ? 0 : bSubmittedAt) -
+        (Number.isNaN(aSubmittedAt) ? 0 : aSubmittedAt)
+      );
+    });
   document.getElementById("approvedCount").textContent =
     `${approved.length} approved`;
   const badge = document.getElementById("approved-badge");
@@ -979,13 +1016,16 @@ function renderApproved() {
             : ["pending", "half_paid"].includes(req.paymentStatus)
               ? "Half Paid"
               : req.paymentStatus || "unpaid";
+          const filterPaymentStatus = paymentStatus
+            .toLowerCase()
+            .replace(/\s+/g, "_");
           const badgeCell = needsReschedule
             ? `<td><span style="font-size:11px;font-weight:700;background:#fff7ed;color:#92400e;padding:2px 8px;border-radius:999px;">${hasAlternateSchedules ? "Awaiting Requester Selection" : "Needs Reschedule"}</span>
                             <div style="font-size:11px;color:#64748b;margin-top:3px;">${hasAlternateSchedules ? `${req.rescheduleOptions.length} alternate schedule${req.rescheduleOptions.length === 1 ? "" : "s"} offered` : `Requested: ${req.rescheduledDate ? formatDateSimple(req.rescheduledDate) : "—"} ${req.rescheduledStartTime ? escapeAdminText(" " + convertTo12Hour(req.rescheduledStartTime) + "–" + convertTo12Hour(req.rescheduledEndTime)) : ""}`}</div></td>`
             : "";
 
           return `
-        <tr${rowStyle}>
+        <tr${rowStyle} data-id="${escapeAdminText(req.id)}" data-name="${escapeAdminText(String(req.name || "").toLowerCase())}" data-facility="${escapeAdminText(String(req.facilityId || "").trim().toLowerCase())}" data-status="${escapeAdminText(filterPaymentStatus)}">
             <td><strong>${escapeAdminText(req.name)}</strong></td>
             <td><span class="badge badge-secondary">${escapeAdminText(getFacilityName(req.facilityId))}</span></td>
             <td>${formatDateSimple(req.date)}</td>
