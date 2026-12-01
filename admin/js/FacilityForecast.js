@@ -14,6 +14,13 @@ const MONTH_ABBREVIATIONS = [
 ];
 const MICRO_DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MACRO_MONTHS_PER_PAGE = 3;
+const FACILITY_FILTER_COLORS = {
+  auditorium: "#800020",
+  library: "#059669",
+  grounds: "#d97706",
+  gym: "#7c3aed",
+  avr: "#db2777",
+};
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, (character) => ({
@@ -167,13 +174,15 @@ export class FacilityForecast {
     this.container = typeof container === "string"
       ? document.getElementById(container)
       : container;
-    this.selectedFacilityId = "auditorium";
+    this.selectedMacroFacilityId = "auditorium";
+    this.selectedMicroFacilityId = "auditorium";
     this.referenceDate = todayAsDateString();
-    this.forecast = null;
+    this.macroForecast = null;
+    this.microForecast = null;
     this.macroMonthOffset = 0;
     this.selectedMacroPeriodKey = null;
-    this.facilityRequestId = 0;
-    this.loadedFacilityId = this.selectedFacilityId;
+    this.macroRequestId = 0;
+    this.microRequestId = 0;
     this.referenceDateTimer = window.setInterval(() => {
       if (this.updateReferenceDate()) this.render();
     }, 60 * 1000);
@@ -200,18 +209,30 @@ export class FacilityForecast {
         <p>Loading facility booking guidance...</p>
       </div>`;
     try {
-      const params = new URLSearchParams({
-        facilityId: this.selectedFacilityId,
-        referenceDate: this.referenceDate,
-      });
-      const response = await window.adminFetch(`/api/forecast/admin/facility?${params}`, {
-        cache: "no-store",
-      });
-      const payload = await response.json();
-      if (!response.ok || !payload.forecast) {
-        throw new Error(payload.message || `Forecast API returned ${response.status}.`);
-      }
-      this.forecast = payload.forecast;
+      const loadFacilityForecast = async (facilityId) => {
+        const params = new URLSearchParams({
+          facilityId,
+          referenceDate: this.referenceDate,
+        });
+        const response = await window.adminFetch(`/api/forecast/admin/facility?${params}`, {
+          cache: "no-store",
+        });
+        const payload = await response.json();
+        if (!response.ok || !payload.forecast) {
+          throw new Error(payload.message || `Forecast API returned ${response.status}.`);
+        }
+        return payload.forecast;
+      };
+      const macroRequest = loadFacilityForecast(this.selectedMacroFacilityId);
+      const microRequest = this.selectedMicroFacilityId === this.selectedMacroFacilityId
+        ? macroRequest
+        : loadFacilityForecast(this.selectedMicroFacilityId);
+      const [macroForecast, microForecast] = await Promise.all([
+        macroRequest,
+        microRequest,
+      ]);
+      this.macroForecast = macroForecast;
+      this.microForecast = microForecast;
       this.renderForecast();
     } catch (error) {
       console.error("Could not load facility booking forecast:", error);
@@ -226,11 +247,13 @@ export class FacilityForecast {
   }
 
   renderForecast() {
-    const { facilities, macro, micro } = this.forecast;
-    const microRows = normalizeMicroRows(micro);
-    const facility = facilities.find(({ id }) => id === this.selectedFacilityId) || facilities[0];
-    this.selectedFacilityId = facility.id;
-    this.loadedFacilityId = facility.id;
+    const facilities = this.macroForecast.facilities;
+    const macroFacility = facilities.find(({ id }) => id === this.selectedMacroFacilityId) || facilities[0];
+    const microFacility = facilities.find(({ id }) => id === this.selectedMicroFacilityId) || facilities[0];
+    const macro = this.macroForecast.macro;
+    const microRows = normalizeMicroRows(this.microForecast.micro);
+    this.selectedMacroFacilityId = macroFacility.id;
+    this.selectedMicroFacilityId = microFacility.id;
     const visibleMacro = getVisibleMacroPeriods(macro, this.macroMonthOffset);
     const selectedMacro = visibleMacro.find(
       ({ periodKey }) => periodKey === this.selectedMacroPeriodKey,
@@ -241,35 +264,39 @@ export class FacilityForecast {
     this.container.innerHTML = `
       <div class="user-forecast">
         <section class="user-forecast-card">
-          <div class="forecast-facility-toolbar" aria-label="Select facility">
+          <div class="forecast-facility-toolbar" aria-label="Select facility for 12-month usage forecast">
             ${facilities.map((item) => `
               <button type="button"
-                class="forecast-facility-button${item.id === facility.id ? " active" : ""}"
+                class="forecast-facility-button yoy-filter-btn${item.id === macroFacility.id ? " active" : ""}"
                 data-facility-id="${escapeHtml(item.id)}"
-                aria-pressed="${item.id === facility.id ? "true" : "false"}">
-                ${escapeHtml(item.name)}
+                data-forecast-section="macro"
+                aria-pressed="${item.id === macroFacility.id ? "true" : "false"}"
+                style="--btn-color:${FACILITY_FILTER_COLORS[item.id] || "#800020"}">
+                ${escapeHtml(item.name.toUpperCase())}
               </button>
             `).join("")}
           </div>
           <div class="macro-card-heading">
             <h3>12-Month Usage Forecast (Month &amp; Week)</h3>
           </div>
-          ${this.getMacroLayoutHtml(facility, macro)}
+          ${this.getMacroLayoutHtml(macroFacility, macro)}
         </section>
 
         <section class="user-forecast-card micro-demand-card">
           <div class="forecast-facility-toolbar micro-facility-toolbar" aria-label="Select facility for weekly hourly demand">
             ${facilities.map((item) => `
               <button type="button"
-                class="forecast-facility-button${item.id === facility.id ? " active" : ""}"
+                class="forecast-facility-button yoy-filter-btn${item.id === microFacility.id ? " active" : ""}"
                 data-facility-id="${escapeHtml(item.id)}"
-                aria-pressed="${item.id === facility.id ? "true" : "false"}">
-                ${escapeHtml(item.name)}
+                data-forecast-section="micro"
+                aria-pressed="${item.id === microFacility.id ? "true" : "false"}"
+                style="--btn-color:${FACILITY_FILTER_COLORS[item.id] || "#800020"}">
+                ${escapeHtml(item.name.toUpperCase())}
               </button>
             `).join("")}
           </div>
           <div class="forecast-step-heading">
-            <div><h3>Weekly Hourly Demand Guide (${escapeHtml(getCurrentWeekRange())})</h3><p>Estimated busy hours for the ${escapeHtml(facility.name)} based on bookings from the past 4 weeks.</p></div>
+            <div><h3>Weekly Hourly Demand Guide (${escapeHtml(getCurrentWeekRange())})</h3><p>Estimated busy hours for the ${escapeHtml(microFacility.name)} based on bookings from the past 4 weeks.</p></div>
           </div>
           <div class="forecast-legend">
             <span><i class="slot-dot busy" style="background:${MICRO_TIER_COLORS.High}"></i>High demand</span>
@@ -372,29 +399,34 @@ export class FacilityForecast {
   refreshMacroForecast(facility) {
     const layout = this.container.querySelector(".user-forecast-card .macro-forecast-layout");
     if (!layout) return;
-    layout.outerHTML = this.getMacroLayoutHtml(facility, this.forecast.macro);
+    layout.outerHTML = this.getMacroLayoutHtml(facility, this.macroForecast.macro);
     this.bindEvents();
   }
 
   bindEvents() {
-    const loadSelectedFacility = async (facilityId) => {
-      if (!facilityId) return;
+    const loadSelectedFacility = async (facilityId, section) => {
+      if (!facilityId || !["macro", "micro"].includes(section)) return;
       this.updateReferenceDate();
-      const requestId = ++this.facilityRequestId;
-      this.selectedFacilityId = facilityId;
-      this.macroMonthOffset = 0;
-      this.selectedMacroPeriodKey = null;
+      const requestId = section === "macro"
+        ? ++this.macroRequestId
+        : ++this.microRequestId;
 
-      this.container.querySelectorAll(".forecast-facility-button").forEach((facilityButton) => {
+      this.container.querySelectorAll(
+        `.forecast-facility-button[data-forecast-section="${section}"]`,
+      ).forEach((facilityButton) => {
         const active = facilityButton.dataset.facilityId === facilityId;
         facilityButton.classList.toggle("active", active);
         facilityButton.setAttribute("aria-pressed", active ? "true" : "false");
       });
 
-      const layout = this.container.querySelector(".macro-forecast-layout");
-      if (layout) {
-        layout.setAttribute("aria-busy", "true");
-        layout.classList.add("macro-loading");
+      const loadingElement = section === "macro"
+        ? this.container.querySelector(".macro-forecast-layout")
+        : this.container.querySelector(".micro-forecast-wrap");
+      if (loadingElement) {
+        loadingElement.setAttribute("aria-busy", "true");
+      }
+      if (section === "macro" && loadingElement) {
+        loadingElement.classList.add("macro-loading");
       }
 
       try {
@@ -408,23 +440,31 @@ export class FacilityForecast {
           throw new Error(payload.message || `Forecast API returned ${response.status}.`);
         }
 
-        if (requestId !== this.facilityRequestId) return;
-        this.forecast = payload.forecast;
-        const facility = this.forecast.facilities.find(({ id }) => id === facilityId) || this.forecast.facilities[0];
+        const latestRequestId = section === "macro"
+          ? this.macroRequestId
+          : this.microRequestId;
+        if (requestId !== latestRequestId) return;
+        if (section === "macro") {
+          this.macroForecast = payload.forecast;
+          this.selectedMacroFacilityId = facilityId;
+          this.macroMonthOffset = 0;
+          this.selectedMacroPeriodKey = null;
+        } else {
+          this.microForecast = payload.forecast;
+          this.selectedMicroFacilityId = facilityId;
+        }
         this.renderForecast();
       } catch (error) {
-        if (requestId !== this.facilityRequestId) return;
+        const latestRequestId = section === "macro"
+          ? this.macroRequestId
+          : this.microRequestId;
+        if (requestId !== latestRequestId) return;
         console.error("Could not load the selected facility forecast:", error);
-        this.selectedFacilityId = this.loadedFacilityId;
-        this.container.querySelectorAll(".forecast-facility-button").forEach((facilityButton) => {
-          const active = facilityButton.dataset.facilityId === this.loadedFacilityId;
-          facilityButton.classList.toggle("active", active);
-          facilityButton.setAttribute("aria-pressed", active ? "true" : "false");
-        });
-        if (layout) {
-          layout.removeAttribute("aria-busy");
-          layout.classList.remove("macro-loading");
+        if (loadingElement) {
+          loadingElement.removeAttribute("aria-busy");
+          loadingElement.classList.remove("macro-loading");
         }
+        this.renderForecast();
       }
     };
 
@@ -433,7 +473,7 @@ export class FacilityForecast {
       previousButton.dataset.bound = "true";
       previousButton.addEventListener("click", () => {
       this.macroMonthOffset = Math.max(0, this.macroMonthOffset - MACRO_MONTHS_PER_PAGE);
-      const facility = this.forecast.facilities.find(({ id }) => id === this.selectedFacilityId) || this.forecast.facilities[0];
+      const facility = this.macroForecast.facilities.find(({ id }) => id === this.selectedMacroFacilityId) || this.macroForecast.facilities[0];
       this.refreshMacroForecast(facility);
       });
     }
@@ -441,23 +481,27 @@ export class FacilityForecast {
     if (nextButton && nextButton.dataset.bound !== "true") {
       nextButton.dataset.bound = "true";
       nextButton.addEventListener("click", () => {
-      const totalMonths = new Set(this.forecast.macro.map((item) => item.monthLabel)).size;
+      const totalMonths = new Set(this.macroForecast.macro.map((item) => item.monthLabel)).size;
       this.macroMonthOffset = Math.min(
         Math.max(0, totalMonths - MACRO_MONTHS_PER_PAGE),
         this.macroMonthOffset + MACRO_MONTHS_PER_PAGE,
       );
-      const facility = this.forecast.facilities.find(({ id }) => id === this.selectedFacilityId) || this.forecast.facilities[0];
+      const facility = this.macroForecast.facilities.find(({ id }) => id === this.selectedMacroFacilityId) || this.macroForecast.facilities[0];
       this.refreshMacroForecast(facility);
       });
     }
-    this.container.querySelectorAll(".forecast-facility-button").forEach((button) => {
+    this.container.querySelectorAll(
+      ".forecast-facility-button[data-forecast-section]",
+    ).forEach((button) => {
       if (button.dataset.bound === "true") return;
       button.dataset.bound = "true";
-      button.addEventListener("click", () => loadSelectedFacility(button.dataset.facilityId));
+      button.addEventListener("click", () =>
+        loadSelectedFacility(button.dataset.facilityId, button.dataset.forecastSection),
+      );
     });
     this.container.querySelectorAll(".macro-forecast-bar").forEach((bar) => {
       bar.addEventListener("click", () => {
-        const item = this.forecast.macro.find(({ periodKey }) => periodKey === bar.dataset.period);
+        const item = this.macroForecast.macro.find(({ periodKey }) => periodKey === bar.dataset.period);
         const heading = this.container.querySelector(".macro-summary-panel h4");
         const title = this.container.querySelector(".macro-insight-title");
         const value = this.container.querySelector(".macro-insight-value");
@@ -475,7 +519,7 @@ export class FacilityForecast {
           value.textContent = `${observed ? (item.observed_pct ?? 0) : item.forecasted_pct}%`;
           note.textContent = getMacroAdvice(observedItem);
           if (heading) {
-            const facility = this.forecast.facilities.find(({ id }) => id === this.selectedFacilityId) || this.forecast.facilities[0];
+            const facility = this.macroForecast.facilities.find(({ id }) => id === this.selectedMacroFacilityId) || this.macroForecast.facilities[0];
             heading.textContent = `${observed ? "Observed utilization" : "Utilization Forecast"} for ${facility?.name || "Facility"}`;
           }
         }
@@ -503,7 +547,7 @@ export class AnalyticsForecast {
     this._cachedForecast = null;
     this.yoyFacilitySelection = "all";
     this.busyPatternSelection = "all";
-    this.facilityActivitySelection = null;
+    this.revenueFacilitySelection = "all";
   }
 
   async loadData() {
@@ -967,7 +1011,7 @@ export class AnalyticsForecast {
                 </div>
             </div>
 
-            ${this.renderRevenueForecast(summary)}
+            ${this.renderRevenueForecast(summary, baselineYears, facilityAnalytics)}
             ` : ""}
 
             <!-- Year Comparison - Prominent Position -->
@@ -976,40 +1020,6 @@ export class AnalyticsForecast {
             <!-- Busy Patterns Analysis -->
             ${lastYearStats ? this.renderBusyPatterns(lastYearStats) : ""}
 
-            <!-- Facility Analytics -->
-            <div class="forecast-section">
-                <div class="section-header">
-                    <h3 class="section-title">
-                        <span class="title-icon"></span>
-                        Facility Activity
-                    </h3>
-                    <span class="section-badge" data-activity-count>${facilityAnalytics.length} facilities</span>
-                </div>
-
-                <div class="facility-activity-legend" aria-label="Forecast facility legend">
-                    <div class="facility-activity-legend-item">
-                        <span class="facility-activity-legend-swatch facility-activity-legend-confidence facility-activity-legend-high"></span>
-                        <span>High confidence</span>
-                    </div>
-                    <div class="facility-activity-legend-item">
-                        <span class="facility-activity-legend-swatch facility-activity-legend-confidence facility-activity-legend-medium"></span>
-                        <span>Medium confidence</span>
-                    </div>
-                    <div class="facility-activity-legend-item">
-                        <span class="facility-activity-legend-swatch facility-activity-legend-confidence facility-activity-legend-low"></span>
-                        <span>Estimated</span>
-                    </div>
-                </div>
-
-                ${this.renderPerformanceRanking(facilityAnalytics)}
-                <div class="facility-analytics-grid">
-                    ${this.rankFacilities(facilityAnalytics)
-                      .map((facility, idx) =>
-                        this.renderFacilityAnalytics(facility, comparison, idx),
-                      )
-                      .join("")}
-                </div>
-            </div>
             <!-- Ahead Predictions -->
             ${
               (
@@ -1039,84 +1049,119 @@ export class AnalyticsForecast {
 
     this.bindYoYFilters();
     this.bindBusyPatternFilters();
-    this.bindFacilityActivityFilters();
+    this.bindRevenueFacilityFilters(summary, facilityAnalytics);
   }
 
-  renderRevenueForecast(summary) {
+  renderRevenueForecast(summary, baselineYears = [], facilityAnalytics = []) {
+    const historicalPeriod = baselineYears.length
+      ? baselineYears.join(" to ")
+      : "";
+    const periodLabel = historicalPeriod ? ` (${historicalPeriod})` : "";
+    const facilities = [
+      { id: "all", label: "ALL", color: "#0ea5e9" },
+      { id: "auditorium", label: "AUDITORIUM", color: "#800020" },
+      { id: "library", label: "LIBRARY", color: "#059669" },
+      { id: "grounds", label: "GROUNDS", color: "#d97706" },
+      { id: "gym", label: "GYM", color: "#7c3aed" },
+      { id: "avr", label: "AVR", color: "#db2777" },
+    ];
+    const filterButtons = facilities
+      .map(
+        (facility) => `
+                <button class="yoy-filter-btn ${facility.id === this.revenueFacilitySelection ? "active" : ""}"
+                        data-revenue-facility="${facility.id}"
+                        aria-pressed="${facility.id === this.revenueFacilitySelection ? "true" : "false"}"
+                        style="--btn-color:${facility.color}">
+                    ${facility.label}
+                </button>
+            `,
+      )
+      .join("");
+
     return `
             <div class="forecast-section admin-revenue-section">
                 <div class="section-header">
                     <h3 class="section-title">Revenue Forecast</h3>
                     <span class="section-badge">Based on approved bookings</span>
                 </div>
+                <div class="yoy-filter-bar revenue-facility-filter" aria-label="Revenue facility filter">
+                    ${filterButtons}
+                </div>
                 <div class="revenue-forecast-grid">
                     <div class="revenue-forecast-card">
-                        <div class="revenue-forecast-label">Historical Booked Revenue</div>
-                        <div class="revenue-forecast-value">${this.formatCurrency(summary.totalRevenue)}</div>
+                        <div class="revenue-forecast-label">Historical Booked Revenue${periodLabel}</div>
+                        <div class="revenue-forecast-value" data-revenue-historical>${this.formatCurrency(summary.totalRevenue)}</div>
                     </div>
                     <div class="revenue-forecast-card">
-                        <div class="revenue-forecast-label">Average Revenue per Non-Staff Reservation</div>
-                        <div class="revenue-forecast-value">${this.formatCurrency(summary.averageRevenuePerReservation)}</div>
+                        <div class="revenue-forecast-label">Average Revenue per Non-Staff Reservation${periodLabel}</div>
+                        <div class="revenue-forecast-value" data-revenue-average>${this.formatCurrency(summary.averageRevenuePerReservation)}</div>
                     </div>
                     <div class="revenue-forecast-card prediction">
                         <div class="revenue-forecast-label">Projected Revenue Next Week</div>
-                        <div class="revenue-forecast-value">${this.formatCurrency(summary.predictedNextWeekRevenue)}</div>
+                        <div class="revenue-forecast-value" data-revenue-projected>${this.formatCurrency(summary.predictedNextWeekRevenue)}</div>
                     </div>
                 </div>
-                <p class="revenue-forecast-note">Projection applies each facility's average booked revenue to its predicted non-staff bookings.</p>
             </div>
         `;
   }
 
-  bindFacilityActivityFilters() {
+  bindRevenueFacilityFilters(summary, facilityAnalytics = []) {
     const buttons =
-      this.container?.querySelectorAll("[data-activity-facility]") || [];
-    const clearButton = this.container?.querySelector("[data-activity-clear]");
-    const cards =
-      this.container?.querySelectorAll(".facility-card[data-facility-id]") ||
-      [];
-    const countBadge = this.container?.querySelector("[data-activity-count]");
-    const total = cards.length;
+      this.container?.querySelectorAll("[data-revenue-facility]") || [];
+    const historicalValue =
+      this.container?.querySelector("[data-revenue-historical]");
+    const averageValue =
+      this.container?.querySelector("[data-revenue-average]");
+    const projectedValue =
+      this.container?.querySelector("[data-revenue-projected]");
 
-    const updateSelection = () => {
-      let visibleCount = 0;
-      cards.forEach((card) => {
-        const isVisible =
-          !this.facilityActivitySelection ||
-          card.dataset.facilityId === this.facilityActivitySelection;
-        card.hidden = !isVisible;
-        if (isVisible) visibleCount += 1;
-      });
+    const updateRevenue = () => {
+      const selected =
+        this.revenueFacilitySelection === "all"
+          ? null
+          : facilityAnalytics.find(
+              (facility) => facility.facilityId === this.revenueFacilitySelection,
+            );
+
+      if (historicalValue) {
+        historicalValue.textContent = this.formatCurrency(
+          selected ? selected.totalRevenue : summary.totalRevenue,
+        );
+      }
+      if (averageValue) {
+        averageValue.textContent = this.formatCurrency(
+          selected
+            ? selected.averageRevenuePerReservation
+            : summary.averageRevenuePerReservation,
+        );
+      }
+      if (projectedValue) {
+        projectedValue.textContent = this.formatCurrency(
+          selected
+            ? selected.predictedNextWeekRevenue
+            : summary.predictedNextWeekRevenue,
+        );
+      }
 
       buttons.forEach((button) => {
-        const selected =
-          button.dataset.activityFacility === this.facilityActivitySelection;
-        button.setAttribute("aria-pressed", selected ? "true" : "false");
+        const isActive =
+          button.dataset.revenueFacility === this.revenueFacilitySelection;
+        button.classList.toggle("active", isActive);
+        button.setAttribute("aria-pressed", isActive ? "true" : "false");
       });
-
-      if (countBadge) {
-        countBadge.textContent = this.facilityActivitySelection
-          ? `${visibleCount} of ${total} facilities`
-          : `${total} facilities`;
-      }
     };
 
     buttons.forEach((button) => {
       button.addEventListener("click", () => {
-        const selected = button.dataset.activityFacility;
-        this.facilityActivitySelection =
-          this.facilityActivitySelection === selected ? null : selected;
-        updateSelection();
+        this.revenueFacilitySelection =
+          button.dataset.revenueFacility || "all";
+        updateRevenue();
       });
     });
 
-    clearButton?.addEventListener("click", () => {
-      this.facilityActivitySelection = null;
-      updateSelection();
-    });
-
-    updateSelection();
+    updateRevenue();
   }
+
 
   formatTimeAgo(dateString) {
     const date = new Date(dateString);
