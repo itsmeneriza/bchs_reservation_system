@@ -716,6 +716,7 @@ async function saveManualReservation() {
     source: "walk_in",
     isStaff,
     staffId: isStaff ? manualStaffProfile.id : null,
+    staffNumber: isStaff ? manualStaffProfile.staffId : null,
     facilityId,
     facilityName,
     name,

@@ -1019,6 +1019,9 @@ export class ReservationModal {
       isStaff: isStaff,
       source: isStaff ? "staff" : "guest",
       staffId: isStaff ? state.user?.id || null : null,
+      staffNumber: isStaff
+        ? state.user?.staffId || state.user?.staff_id || null
+        : null,
       guestId: isStaff ? null : state.user?.id || null,
       userId:
         state.user?.phone ||

@@ -824,11 +824,12 @@ window.openEditModal = (id, mode = "FULL_EDIT") => {
   const originalAttendees = originalValue("attendees", r.attendees);
 
   // Summary
+  const staffSummaryId = isStaffRequest(r) ? getStaffDisplayId(r) : "";
   document.getElementById("edit-summary").innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:flex-start;">
             <div>
                 <div style="font-weight:800;font-size:18px;color:#1e293b;">${escapeAdminText(r.name)}</div>
-                <div style="color:#64748b;font-size:13px;margin-top:2px;">Contact: ${escapeAdminText(r.contact || "N/A")} | Email: ${escapeAdminText(r.email || "N/A")}</div>
+                <div style="color:#64748b;font-size:13px;margin-top:2px;">${isStaffRequest(r) ? `Staff ID: ${escapeAdminText(staffSummaryId || "N/A")}` : `Contact: ${escapeAdminText(r.contact || "N/A")}`} | Email: ${escapeAdminText(r.email || "N/A")}</div>
             </div>
             <span class="badge badge-secondary">${escapeAdminText(r.status.toUpperCase())}</span>
         </div>

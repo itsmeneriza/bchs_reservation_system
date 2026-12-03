@@ -284,6 +284,9 @@ export function fromDbReservation(row) {
   const facility = Array.isArray(row.facilities)
     ? row.facilities[0]
     : row.facilities;
+  const staff = Array.isArray(row.staffs)
+    ? row.staffs[0]
+    : row.staffs;
 
   return {
     ...(row.request_data || {}),
@@ -295,6 +298,10 @@ export function fromDbReservation(row) {
     source: row.source,
     userType: row.user_type,
     staffId: row.staff_id,
+    staffNumber:
+      row.request_data?.staffNumber ||
+      staff?.staff_id ||
+      null,
     guestId: row.guest_id,
     name: row.name,
     email: row.email,
@@ -324,7 +331,7 @@ export function fromDbReservation(row) {
   };
 }
 
-const RESERVATION_SELECT = "*, facilities(name)";
+const RESERVATION_SELECT = "*, facilities(name), staffs(staff_id, full_name, email)";
 
 const PATCH_FIELD_ALIASES = {
   facility_id: ["facilityId", "facility_id"],

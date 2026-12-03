@@ -125,6 +125,39 @@ function isStaffRequest(req) {
   return isStaffMember(req.email);
 }
 
+function getStaffDisplayId(req) {
+  if (!isStaffRequest(req)) return "";
+
+  const directId =
+    req.staffNumber ||
+    req.request_data?.staffNumber ||
+    req.staffs?.staff_id ||
+    req.staffs?.staffId ||
+    "";
+  if (String(directId).trim()) return String(directId).trim();
+
+  const matchedStaff = staff.find((item) => {
+    const emailMatches =
+      req.email &&
+      item.email &&
+      String(item.email).trim().toLowerCase() ===
+        String(req.email).trim().toLowerCase();
+    const idMatches =
+      req.staffId &&
+      (item.id === req.staffId ||
+        item.staffId === req.staffId ||
+        item.staff_id === req.staffId);
+    return emailMatches || idMatches;
+  });
+
+  return String(
+    matchedStaff?.staff_id ||
+      matchedStaff?.staffId ||
+      req.contact ||
+      "",
+  ).trim();
+}
+
 // ─── Gradient Helper ─────────────────────────────────────────────────────────
 
 const GRADIENT_PALETTES = [
