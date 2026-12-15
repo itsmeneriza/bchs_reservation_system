@@ -1,10 +1,10 @@
-import { supabase } from '../user/src/services/supabaseClient.js'; 
 import { createServiceRoleSupabaseClient } from '../services/supabaseClient.js';
 
 export class AuthService {
     //staff login via staff_id
     static async staffLogin(staffId) {
-        const { data: staff, error } = await supabase
+        const client = createServiceRoleSupabaseClient();
+        const { data: staff, error } = await client
             .from('staffs')
             .select('*')
             .eq('staff_id', staffId)
